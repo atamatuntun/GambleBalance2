@@ -23,6 +23,9 @@ a{color:#7fd1b9}.del{float:right;padding:6px 12px}.plus{color:#7fe0a8}.minus{col
 .krow .c{width:92px;text-align:right;color:#ccc;font-size:14px}
 table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;text-align:center;border-bottom:1px solid #3a352a}
 .mut{color:#bbb}.stat{background:#191713;border-radius:14px;padding:12px}.stat b{font-size:22px;display:block}
+.bingo{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;margin:10px 0}
+.bingo div{background:#2f6b5c;border-radius:14px;height:56px;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:20px}
+.bingo .free{background:#c9962e;color:#111;font-size:15px}
 </style></head><body>
 <div class="small">パチ・スロ収支帳（試作）</div><div class="head"><h1>収支記録</h1><button class="green" onclick="showPage('input')">＋ 入力する</button></div>
 
@@ -80,6 +83,14 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;text-align:cente
 <p class="mut" id="kstatus">データ読み込み中…</p>
 <div class="chips" id="kgames"></div>
 <div class="panel" id="klatest"></div>
+<div class="panel"><b>自分の数字チェック</b>
+<label>数字を入れてね（例：3 8 15 22 30 41）</label><input id="myNums" placeholder="スペースで区切る">
+<button class="save" onclick="kCheck()">チェックする</button><div id="kcheck" style="margin-top:10px"></div></div>
+<div class="panel"><b>くじを収支に記録</b>
+<div class="grid2"><div><label>買った金額（円）</label><input id="kBuy" type="number" value="0"></div>
+<div><label>当たった金額（円）</label><input id="kPrize" type="number" value="0"></div></div>
+<button class="save" onclick="kSaveRecord()">この内容で収支に記録する</button>
+<p class="mut">上の自分の数字も一緒にメモされるよ。当たりが後で分かったら、金額を入れてまた記録するか、一覧で確認してね。</p></div>
 <div class="chips" id="kperiods"></div>
 <div class="panel"><b>まとめ</b><div class="grid2" id="ksummary" style="margin-top:10px"></div></div>
 <div class="panel"><b id="kfreqTitle">出現回数</b>
@@ -93,7 +104,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;text-align:cente
 
 <script>
 let type='パチンコ',cat='ミドル',imgData='',period='今月',groupBy='type';
-const catMap={'パチンコ':['甘デジ','ライトミドル','ミドル','MAX','その他'],'スロット':['Aタイプ','AT','ART','スマスロ','その他'],'競輪':['競輪場','ネット','その他'],'競馬':['中央','地方','ネット','その他']};
+const catMap={'パチンコ':['甘デジ','ライトミドル','ミドル','MAX','その他'],'スロット':['Aタイプ','AT','ART','スマスロ','その他'],'競輪':['競輪場','ネット','その他'],'競馬':['中央','地方','ネット','その他'],'宝くじ':['ナンバーズ3','ナンバーズ4','ロト6','ロト7','ミニロト','ビンゴ5']};
 const $=id=>document.getElementById(id),num=id=>+$(id).value||0;
 $('date').value=new Date().toISOString().slice(0,10);
 function showPage(p){['input','summary','balls','kuji','list'].forEach(x=>{$('page-'+x).className='page'+(x==p?' on':'');$('nav-'+x).className=x==p?'on':''});window.scrollTo(0,0)}
@@ -154,7 +165,7 @@ function kRender(){
  if(!KDATA)return;
  let all=draws(),a=sel(),last=all[all.length-1];
  $('kstatus').textContent=`${KG[kGame][0]}：第1回〜第${last.no}回（${all.length}回分） / 更新 ${KDATA.updated.slice(0,16).replace('T',' ')}`;
- $('klatest').innerHTML=`<b>最新 第${last.no}回 ${last.date}</b><div style="margin-top:8px">${balls(last)}</div>`;
+ $('klatest').innerHTML=`<b>最新 第${last.no}回 ${last.date}</b>`+(kGame=='bingo5'?bingoGrid(last):`<div style="margin-top:8px">${balls(last)}</div>`);
  // summary
  let odd=a.reduce((s,d)=>s+d.nums.filter(n=>n%2).length,0),tot=a.reduce((s,d)=>s+d.nums.length,0);
  let sumAvg=a.reduce((s,d)=>s+d.nums.reduce((x,y)=>x+y,0),0)/a.length;
@@ -190,7 +201,7 @@ function kRender(){
    let top=Object.entries(pairs).sort((x,y)=>y[1]-x[1]).slice(0,15);
    $('kextra').innerHTML='<b>よく一緒に出るペア TOP15</b>'+top.map(([k,v])=>`<div class="krow"><span style="flex:1">${k.split('-').map(n=>String(n).padStart(2,'0')).join(' ・ ')}</span><b>${v}回</b></div>`).join('');
  }
- $('krecent').innerHTML=all.slice(-20).reverse().map(d=>`<div style="margin:10px 0"><span class="mut">第${d.no}回 ${d.date}</span><br>${balls(d)}</div>`).join('');
+ $('krecent').innerHTML=all.slice(-20).reverse().map(d=>`<div style="margin:10px 0"><span class="mut">第${d.no}回 ${d.date}</span>`+(kGame=='bingo5'?bingoGrid(d,true):`<br>${balls(d)}`)+'</div>').join('');
 }
 async function kLoad(){
  let url='https://raw.githubusercontent.com/atamatuntun/KujiStats/main/data.json';
@@ -199,6 +210,40 @@ async function kLoad(){
  kRender();
 }
 kRender();kLoad();
+
+function bingoGrid(d,small){let c=d.nums;let cells=[c[0],c[1],c[2],c[3],'FREE',c[4],c[5],c[6],c[7]];
+return `<div class="bingo" ${small?'style="grid-template-columns:repeat(3,48px)"':''}>`+cells.map(x=>x=='FREE'?'<div class="free">FREE</div>':`<div ${small?'style="height:42px;font-size:16px"':''}>${String(x).padStart(2,'0')}</div>`).join('')+'</div>'}
+function parseMy(){let t=$('myNums').value.trim();if(!t)return null;
+if(kGame.startsWith('numbers')&&/^\d+$/.test(t))return t.split('').map(Number);
+return t.split(/[^0-9]+/).filter(Boolean).map(Number)}
+function kCheck(){if(!KDATA)return;let my=parseMy(),all=KDATA.games[kGame];
+let need=all[0].nums.length;
+if(!my||my.length!=need){$('kcheck').innerHTML=`<p class="mut">${need}個の数字を入れてね</p>`;return}
+let[min,max]=[KG[kGame][1],KG[kGame][2]];
+if(my.some(n=>n<min||n>max)){$('kcheck').innerHTML=`<p class="mut">数字は${min}〜${max}の範囲だよ</p>`;return}
+if(!kGame.startsWith('numbers')&&new Set(my).size!=my.length){$('kcheck').innerHTML='<p class="mut">同じ数字が重なってるよ</p>';return}
+let sorted=[...my].sort((a,b)=>a-b);
+let exact=all.filter(d=>JSON.stringify(kGame.startsWith('numbers')?d.nums:[...d.nums].sort((a,b)=>a-b))==JSON.stringify(kGame.startsWith('numbers')?my:sorted));
+let html=`<p><b>${my.map(n=>kGame.startsWith('numbers')?n:String(n).padStart(2,'0')).join(' ')}</b></p>`;
+if(kGame=='bingo5')html+=bingoGrid({nums:sorted});
+html+=`<p>この組み合わせがそのまま出た回数：<b>${exact.length}回</b>${exact.length?'（第'+exact.map(d=>d.no).join('・第')+'回）':''}</p>`;
+if(kGame.startsWith('numbers')){
+ let box=all.filter(d=>JSON.stringify([...d.nums].sort())==JSON.stringify([...my].sort()));
+ html+=`<p>ボックス（並び違いも含む）：<b>${box.length}回</b></p>`;
+}else{
+ let match={};all.forEach(d=>{let m=d.nums.filter(n=>my.includes(n)).length;match[m]=(match[m]||0)+1});
+ html+='<p>当たっていた個数ごとの回数：<br>'+Object.entries(match).sort((a,b)=>b[0]-a[0]).map(([k,v])=>`${k}個一致 ${v}回`).join(' / ')+'</p>';
+}
+let sum=my.reduce((a,b)=>a+b,0),avg=all.reduce((s,d)=>s+d.nums.reduce((a,b)=>a+b,0),0)/all.length;
+html+=`<p>合計 ${sum}（全期間の平均 ${avg.toFixed(1)}） / 奇数 ${my.filter(n=>n%2).length}個・偶数 ${my.filter(n=>!(n%2)).length}個</p>`;
+html+=my.map(n=>{let c=all.filter(d=>d.nums.includes(n)).length;let last=all.length-1-[...all].reverse().findIndex(d=>d.nums.includes(n));
+return `<div class="krow"><span class="n">${kGame.startsWith('numbers')?n:String(n).padStart(2,'0')}</span><span style="flex:1">全期間 ${c}回</span><span class="mut">${all.length-1-last==0?'最新で出た':(all.length-1-last)+'回前'}</span></div>`}).join('');
+$('kcheck').innerHTML=html}
+function kSaveRecord(){let buy=num('kBuy'),prize=num('kPrize');
+if(!buy&&!prize){alert('買った金額か当たった金額を入れてね');return}
+let my=parseMy();let a=load();
+a.unshift({date:new Date().toISOString().slice(0,10),type:'宝くじ',cat:KG[kGame][0],num:'',shop:'',machine:my?my.join(' '):'',rate:null,investCash:buy,retCash:prize,investBalls:0,retBalls:0,invest:buy,ret:prize,url:'',memo:'',img:''});
+localStorage.setItem('gamble2',JSON.stringify(a));$('kBuy').value=0;$('kPrize').value=0;render();alert('収支に記録したよ！')}
 
 setType('パチンコ');drawRates();drawPeriods();calc();render();
 </script></body></html>
