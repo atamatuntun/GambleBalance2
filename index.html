@@ -15,8 +15,14 @@ label{display:block;margin:16px 0 7px;font-weight:bold;color:#eee}input,textarea
 .profit{display:flex;justify-content:space-between;background:#332f24;border-radius:16px;padding:18px;margin-top:16px;font-size:20px;font-weight:bold}
 .save{width:100%;background:#2f6b5c;color:#fff;border-radius:16px;padding:18px;margin-top:16px;font-size:18px}
 .rec{background:#211e18;border:1px solid #3a352a;border-radius:16px;padding:14px;margin-top:10px}.rec img{width:100%;border-radius:12px;margin-top:8px}
-.nav{position:fixed;left:0;right:0;bottom:0;background:#111;border-top:1px solid #3a352a;display:grid;grid-template-columns:repeat(4,1fr);padding:10px 8px calc(10px + env(safe-area-inset-bottom));gap:8px;z-index:9}.nav button{border-radius:14px;padding:14px 2px}.nav button.on{background:#2f6b5c;color:#fff}.page{display:none}.page.on{display:block}
+.nav{position:fixed;left:0;right:0;bottom:0;background:#111;border-top:1px solid #3a352a;display:grid;grid-template-columns:repeat(5,1fr);padding:10px 8px calc(10px + env(safe-area-inset-bottom));gap:8px;z-index:9}.nav button{border-radius:14px;padding:14px 2px}.nav button.on{background:#2f6b5c;color:#fff}.page{display:none}.page.on{display:block}
 a{color:#7fd1b9}.del{float:right;padding:6px 12px}.plus{color:#7fe0a8}.minus{color:#ff9a9a}
+.ball{display:inline-flex;width:38px;height:38px;border-radius:50%;background:#2f6b5c;align-items:center;justify-content:center;font-weight:bold;margin:2px}
+.ball.b{background:#8a6d1f}.krow{display:flex;align-items:center;gap:8px;margin:7px 0}.krow .n{width:34px;font-weight:bold}
+.bar{flex:1;background:#111;border-radius:99px;height:18px;overflow:hidden}.bar i{display:block;height:100%;background:#3fae8c}
+.krow .c{width:92px;text-align:right;color:#ccc;font-size:14px}
+table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;text-align:center;border-bottom:1px solid #3a352a}
+.mut{color:#bbb}.stat{background:#191713;border-radius:14px;padding:12px}.stat b{font-size:22px;display:block}
 </style></head><body>
 <div class="small">パチ・スロ収支帳（試作）</div><div class="head"><h1>収支記録</h1><button class="green" onclick="showPage('input')">＋ 入力する</button></div>
 
@@ -70,15 +76,27 @@ a{color:#7fd1b9}.del{float:right;padding:6px 12px}.plus{color:#7fe0a8}.minus{col
 <button style="width:100%;margin-top:10px;background:#c9962e;color:#fff" onclick="restore()">貼った内容で復元する</button></div>
 </div>
 
+<div class="page" id="page-kuji"><h2>🎱 くじ統計</h2>
+<p class="mut" id="kstatus">データ読み込み中…</p>
+<div class="chips" id="kgames"></div>
+<div class="panel" id="klatest"></div>
+<div class="chips" id="kperiods"></div>
+<div class="panel"><b>まとめ</b><div class="grid2" id="ksummary" style="margin-top:10px"></div></div>
+<div class="panel"><b id="kfreqTitle">出現回数</b>
+<div class="chips"><button id="ksortNum" onclick="kSort='num';kRender()">数字順</button><button id="ksortCnt" onclick="kSort='cnt';kRender()">多い順</button></div>
+<div id="kfreq"></div></div>
+<div class="panel" id="kextra"></div>
+<div class="panel"><b>直近の結果</b><div id="krecent"></div></div>
+<button style="width:100%" onclick="kLoad()">データを読み直す</button></div>
 <div class="page" id="page-list"><h2>記録一覧</h2><div id="list"></div></div>
-<div class="nav"><button id="nav-input" class="on" onclick="showPage('input')">✏️ 入力</button><button id="nav-summary" onclick="showPage('summary')">📊 集計</button><button id="nav-balls" onclick="showPage('balls')">🟢 貯玉</button><button id="nav-list" onclick="showPage('list')">📋 一覧</button></div>
+<div class="nav"><button id="nav-input" class="on" onclick="showPage('input')">✏️ 入力</button><button id="nav-summary" onclick="showPage('summary')">📊 集計</button><button id="nav-balls" onclick="showPage('balls')">🟢 貯玉</button><button id="nav-kuji" onclick="showPage('kuji')">🎱 くじ</button><button id="nav-list" onclick="showPage('list')">📋 一覧</button></div>
 
 <script>
 let type='パチンコ',cat='ミドル',imgData='',period='今月',groupBy='type';
 const catMap={'パチンコ':['甘デジ','ライトミドル','ミドル','MAX','その他'],'スロット':['Aタイプ','AT','ART','スマスロ','その他'],'競輪':['競輪場','ネット','その他'],'競馬':['中央','地方','ネット','その他']};
 const $=id=>document.getElementById(id),num=id=>+$(id).value||0;
 $('date').value=new Date().toISOString().slice(0,10);
-function showPage(p){['input','summary','balls','list'].forEach(x=>{$('page-'+x).className='page'+(x==p?' on':'');$('nav-'+x).className=x==p?'on':''});window.scrollTo(0,0)}
+function showPage(p){['input','summary','balls','kuji','list'].forEach(x=>{$('page-'+x).className='page'+(x==p?' on':'');$('nav-'+x).className=x==p?'on':''});window.scrollTo(0,0)}
 function setType(t){type=t;$('types').innerHTML=Object.keys(catMap).map(x=>`<button class="${x==t?'on':''}" onclick="setType('${x}')">${x}</button>`).join('');cat=catMap[t][t=='パチンコ'?2:0];$('machineLabel').textContent=(t=='パチンコ'||t=='スロット')?'台の名前（機種名）':'名前（レース名など）';drawCats()}
 function drawCats(){$('cats').innerHTML=catMap[type].map(c=>`<button class="${c==cat?'on':''}" onclick="cat='${c}';drawCats()">${c}</button>`).join('')}
 function drawRates(){let r=num('rate');$('rateChips').innerHTML=[4,1,0.5,20,5,2].map(x=>`<button class="${x==r?'on':''}" onclick="document.getElementById('rate').value=${x};drawRates();calc()">${x}円</button>`).join('')}
@@ -123,5 +141,64 @@ $('shopChips').innerHTML=uniq('shop').slice(0,8).map(v=>`<button onclick="docume
 $('machineChips').innerHTML=uniq('machine').slice(0,8).map(v=>`<button onclick="document.getElementById('machine').value=this.textContent">${v}</button>`).join('');
 drawGroups(a);
 $('list').innerHTML=a.map((x,i)=>{let p=x.ret-x.invest;return `<div class="rec"><button class="del" onclick="del(${i})">削除</button><b>${x.date} ${x.type}・${x.cat}</b><br>${x.shop||''} ${x.machine||''} ${x.num?'#'+x.num:''}<br>投資 ¥${x.invest.toLocaleString()}（現金¥${(x.investCash??x.invest).toLocaleString()}＋貯玉${(x.investBalls||0).toLocaleString()}） → 回収 ¥${x.ret.toLocaleString()}（現金¥${(x.retCash??x.ret).toLocaleString()}＋貯玉${(x.retBalls||0).toLocaleString()}）${x.rate?' '+x.rate+'円レート':''} <b class="${p>=0?'plus':'minus'}">${p>=0?'+':''}¥${p.toLocaleString()}</b>${x.url?`<br><a href="${x.url}" target="_blank">URLを開く</a>`:''}${x.memo?`<br>${x.memo.replace(/\n/g,'<br>')}`:''}${x.img?`<img src="${x.img}">`:''}</div>`}).join('')||'<p>まだ記録なし</p>'}
+
+const KG={numbers3:['ナンバーズ3',0,9],numbers4:['ナンバーズ4',0,9],loto6:['ロト6',1,43],loto7:['ロト7',1,37],miniloto:['ミニロト',1,31],bingo5:['ビンゴ5',1,40]};
+let KDATA=null,kGame='loto6',kPeriod=0,kSort='num';
+function draws(){return KDATA.games[kGame]||[]}
+function sel(){let a=draws();return kPeriod?a.slice(-kPeriod):a}
+function balls(d){return d.nums.map(n=>`<span class="ball">${kGame.startsWith('numbers')?n:String(n).padStart(2,'0')}</span>`).join('')+(d.bonus.length?'<span class="mut">＋</span>'+d.bonus.map(n=>`<span class="ball b">${String(n).padStart(2,'0')}</span>`).join(''):'')}
+function kRender(){
+ $('kgames').innerHTML=Object.entries(KG).map(([k,v])=>`<button class="${k==kGame?'on':''}" onclick="kGame='${k}';kRender()">${v[0]}</button>`).join('');
+ $('kperiods').innerHTML=[[0,'全期間'],[10,'直近10回'],[30,'直近30回'],[50,'直近50回'],[100,'直近100回'],[300,'直近300回']].map(([v,t])=>`<button class="${v==kPeriod?'on':''}" onclick="kPeriod=${v};kRender()">${t}</button>`).join('');
+ $('ksortNum').className=kSort=='num'?'on':'';$('ksortCnt').className=kSort=='cnt'?'on':'';
+ if(!KDATA)return;
+ let all=draws(),a=sel(),last=all[all.length-1];
+ $('kstatus').textContent=`${KG[kGame][0]}：第1回〜第${last.no}回（${all.length}回分） / 更新 ${KDATA.updated.slice(0,16).replace('T',' ')}`;
+ $('klatest').innerHTML=`<b>最新 第${last.no}回 ${last.date}</b><div style="margin-top:8px">${balls(last)}</div>`;
+ // summary
+ let odd=a.reduce((s,d)=>s+d.nums.filter(n=>n%2).length,0),tot=a.reduce((s,d)=>s+d.nums.length,0);
+ let sumAvg=a.reduce((s,d)=>s+d.nums.reduce((x,y)=>x+y,0),0)/a.length;
+ let carry=0,cn=0;for(let i=1;i<all.length;i++){if(kPeriod&&i<all.length-kPeriod)continue;carry+=all[i].nums.filter(n=>all[i-1].nums.includes(n)).length;cn++}
+ let stats=[['対象',a.length+'回'],['奇数の割合',Math.round(odd/tot*100)+'%'],['合計の平均',sumAvg.toFixed(1)],['前回からの引っ張り','平均 '+(carry/cn).toFixed(2)+'個']];
+ if(kGame.startsWith('numbers')){
+   let types={};a.forEach(d=>{let u=new Set(d.nums).size;let t=u==1?'全部同じ':u==d.nums.length?'シングル':(d.nums.length==4&&u==2?'ダブルダブル':'ダブル');types[t]=(types[t]||0)+1});
+   Object.entries(types).forEach(([k,v])=>stats.push([k,Math.round(v/a.length*100)+'%']));
+ }else{
+   let cons=a.filter(d=>d.nums.some((n,i)=>i&&n==d.nums[i-1]+1)).length;
+   stats.push(['連続数字あり',Math.round(cons/a.length*100)+'%']);
+ }
+ $('ksummary').innerHTML=stats.map(([k,v])=>`<div class="stat"><span class="mut">${k}</span><b>${v}</b></div>`).join('');
+ // frequency
+ let[min,max]=[KG[kGame][1],KG[kGame][2]],cnt={},bonusCnt={},lastSeen={};
+ for(let n=min;n<=max;n++){cnt[n]=0;bonusCnt[n]=0;lastSeen[n]=null}
+ a.forEach(d=>{d.nums.forEach(n=>cnt[n]++);d.bonus.forEach(n=>bonusCnt[n]++)});
+ all.forEach((d,i)=>d.nums.forEach(n=>lastSeen[n]=all.length-1-i));
+ let nums=[];for(let n=min;n<=max;n++)nums.push(n);
+ if(kSort=='cnt')nums.sort((x,y)=>cnt[y]-cnt[x]);
+ let mx=Math.max(...Object.values(cnt),1);
+ $('kfreqTitle').textContent='出現回数（'+(kPeriod?'直近'+kPeriod+'回':'全期間')+'）';
+ $('kfreq').innerHTML=nums.map(n=>`<div class="krow"><span class="n">${kGame.startsWith('numbers')?n:String(n).padStart(2,'0')}</span><div class="bar"><i style="width:${cnt[n]/mx*100}%"></i></div><span class="c">${cnt[n]}回${bonusCnt[n]?' B'+bonusCnt[n]:''}<br>${lastSeen[n]==0?'最新で出た':lastSeen[n]+'回前'}</span></div>`).join('');
+ // extra
+ if(kGame.startsWith('numbers')){
+   let digits=all[0].nums.length,heads=['千の位','百の位','十の位','一の位'].slice(-digits);
+   let dc=Array.from({length:digits},()=>Array(10).fill(0));
+   a.forEach(d=>d.nums.forEach((n,i)=>dc[i][n]++));
+   $('kextra').innerHTML='<b>桁ごとの出現回数</b><table><tr><th>数字</th>'+heads.map(h=>`<th>${h}</th>`).join('')+'</tr>'+
+    Array.from({length:10},(_,n)=>`<tr><td><b>${n}</b></td>`+dc.map(c=>`<td>${c[n]}</td>`).join('')+'</tr>').join('')+'</table>';
+ }else{
+   let pairs={};a.forEach(d=>{for(let i=0;i<d.nums.length;i++)for(let j=i+1;j<d.nums.length;j++){let k=d.nums[i]+'-'+d.nums[j];pairs[k]=(pairs[k]||0)+1}});
+   let top=Object.entries(pairs).sort((x,y)=>y[1]-x[1]).slice(0,15);
+   $('kextra').innerHTML='<b>よく一緒に出るペア TOP15</b>'+top.map(([k,v])=>`<div class="krow"><span style="flex:1">${k.split('-').map(n=>String(n).padStart(2,'0')).join(' ・ ')}</span><b>${v}回</b></div>`).join('');
+ }
+ $('krecent').innerHTML=all.slice(-20).reverse().map(d=>`<div style="margin:10px 0"><span class="mut">第${d.no}回 ${d.date}</span><br>${balls(d)}</div>`).join('');
+}
+async function kLoad(){
+ let url='https://raw.githubusercontent.com/atamatuntun/KujiStats/main/data.json';
+ try{let r=await fetch(url+'?t='+Date.now());KDATA=await r.json();localStorage.setItem('kujiCache',JSON.stringify(KDATA));}
+ catch(e){let c=localStorage.getItem('kujiCache');if(c)KDATA=JSON.parse(c);else{$('kstatus').textContent='データが取れなかった…ネットを確認して「データを読み直す」を押してね';kRender();return}}
+ kRender();
+}
+kRender();kLoad();
+
 setType('パチンコ');drawRates();drawPeriods();calc();render();
 </script></body></html>
