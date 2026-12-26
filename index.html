@@ -63,7 +63,9 @@ a{color:#7fd1b9}.del{float:right;padding:6px 12px}.plus{color:#7fe0a8}.minus{col
 <div class="grid2" style="margin-top:10px"><button class="green" onclick="changeBalls(1)">＋ 増やす</button><button onclick="changeBalls(-1)">－ 減らす</button></div>
 <div id="balls" style="margin-top:12px"></div></div>
 <div class="panel"><b>バックアップ</b><p style="color:#ccc">記録と貯玉をまとめて保存できるよ。</p>
-<button class="save" style="margin-top:0" onclick="backup()">バックアップを作る（コピー）</button>
+<button class="save" style="margin-top:0" onclick="backupFile()">バックアップをファイルで保存</button>
+<button style="width:100%;margin-top:10px" onclick="backup()">バックアップを作る（コピー）</button>
+<label>ファイルから復元</label><input type="file" id="restoreFile" accept=".json,application/json,text/plain" onchange="restoreFromFile(this)">
 <label>復元するときは、ここに貼り付け</label><textarea id="restoreText" rows="4"></textarea>
 <button style="width:100%;margin-top:10px;background:#c9962e;color:#fff" onclick="restore()">貼った内容で復元する</button></div>
 </div>
@@ -98,6 +100,10 @@ imgData='';$('img').value='';['invest','return','investB','returnB'].forEach(id=
 function del(i){let a=load(),x=a[i];if(x&&(x.investBalls||x.retBalls)){let b=loadBalls(),k=ballKey((x.shop||'').trim(),x.rate);b[k]=(b[k]||0)+(x.investBalls||0)-(x.retBalls||0);localStorage.setItem('gamble2_balls',JSON.stringify(b))}a.splice(i,1);localStorage.setItem('gamble2',JSON.stringify(a));render()}
 function changeBalls(sign){let shop=$('ballShop').value.trim(),amt=Math.abs(num('ballAmt'));if(!shop||!amt){alert('お店と数を入れてね');return}let b=loadBalls(),k=ballKey(shop,num('ballRate'));b[k]=(b[k]||0)+sign*amt;localStorage.setItem('gamble2_balls',JSON.stringify(b));$('ballAmt').value=0;render();alert(shop+'（'+$('ballRate').value+'円）：'+b[k].toLocaleString())}
 function backup(){let data=JSON.stringify({records:load(),balls:loadBalls()});$('restoreText').value=data;if(navigator.clipboard)navigator.clipboard.writeText(data);alert('コピーしたよ！メモ帳などに貼って保存してね')}
+async function backupFile(){let data=JSON.stringify({records:load(),balls:loadBalls()});let name='収支バックアップ-'+new Date().toISOString().slice(0,10)+'.json';let file=new File([data],name,{type:'application/json'});
+try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:name});return}}catch(e){if(e.name=='AbortError')return}
+let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000);alert('保存したよ！ダウンロードフォルダを見てね')}
+function restoreFromFile(input){let f=input.files[0];if(!f)return;let r=new FileReader();r.onload=()=>{$('restoreText').value=r.result;restore()};r.readAsText(f);input.value=''}
 function restore(){try{let d=JSON.parse($('restoreText').value);if(!confirm('今の記録を、貼った内容に入れ替えるよ？'))return;localStorage.setItem('gamble2',JSON.stringify(d.records||[]));localStorage.setItem('gamble2_balls',JSON.stringify(d.balls||{}));render();alert('復元したよ！')}catch(e){alert('貼った内容が読めなかった…')}}
 function drawPeriods(){$('periods').innerHTML=['今日','今週','今月','今年','全期間','指定'].map(x=>`<button class="${x==period?'on':''}" onclick="period='${x}';drawPeriods();render()">${x}</button>`).join('')}
 function inPeriod(x){let d=new Date(x.date+'T00:00:00'),n=new Date();n.setHours(0,0,0,0);if(period=='全期間')return true;if(period=='今日')return d.getTime()==n.getTime();if(period=='今月')return d.getFullYear()==n.getFullYear()&&d.getMonth()==n.getMonth();if(period=='今年')return d.getFullYear()==n.getFullYear();if(period=='今週'){let s=new Date(n);s.setDate(n.getDate()-((n.getDay()+6)%7));let e=new Date(s);e.setDate(s.getDate()+7);return d>=s&&d<e}let f=$('from').value,t=$('to').value;return(!f||x.date>=f)&&(!t||x.date<=t)}
