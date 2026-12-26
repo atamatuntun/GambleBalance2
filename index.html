@@ -7,7 +7,7 @@ button{border:0;border-radius:999px;padding:13px 16px;font-weight:bold;font-size
 .card{background:#211e18;border:1px solid #3a352a;border-radius:20px;padding:16px}.card.main{background:#2f6b5c;border:0}
 .card b{font-size:34px;display:block;margin:6px 0}.card span{color:#ddd;font-size:14px}
 .panel{background:#211e18;border:1px solid #3a352a;border-radius:22px;padding:16px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.type button{width:100%;border-radius:16px;padding:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.type{gap:10px}.type button{width:100%;border-radius:16px;padding:18px}
 .type button.on{background:#171510;color:#fff;outline:1px solid #444}
 .chips{display:flex;flex-wrap:wrap;gap:9px;margin:16px 0}.chips button{background:#111;color:#ccc}.chips button.on{background:#2f6b5c;color:#fff}
 label{display:block;margin:16px 0 7px;font-weight:bold;color:#eee}input,textarea{width:100%;background:#111;border:1px solid #3a352a;color:#fff;border-radius:14px;padding:15px;font-size:17px}
@@ -21,12 +21,15 @@ a{color:#7fd1b9}.del{float:right;padding:6px 12px}.plus{color:#7fe0a8}.minus{col
 <div class="cards"><div class="card main">▣ 合計収支<b id="total">¥0</b><span id="count">0件の記録</span></div>
 <div class="card">▦ 今月<b id="month">¥0</b><span id="mcount">0件</span></div></div>
 
+<div class="panel" style="margin-bottom:14px"><b>期間合計</b><div class="chips" id="periods"></div>
+<div class="dategrid"><div><label>開始</label><input type="date" id="from" onchange="period='指定';drawPeriods();render()"></div><div><label>終了</label><input type="date" id="to" onchange="period='指定';drawPeriods();render()"></div></div>
+<div class="profit"><span id="plabel">今月</span><span id="psum">¥0</span></div><p id="pcount" style="color:#ccc"></p></div>
 <div class="panel" id="form">
-<div class="grid2 type"><button id="tP" class="on" onclick="setType('パチンコ')">パチンコ</button><button id="tS" onclick="setType('スロット')">スロット</button></div>
+<div class="grid2 type" id="types"></div>
 <div class="chips" id="cats"></div>
 <div class="dategrid"><div><label>▦ 日付</label><input type="date" id="date"></div><div><label># 台番号</label><input id="num" inputmode="numeric" placeholder="123"></div></div>
-<label>⌂ お店 / 場所</label><input id="shop" placeholder="例：〇〇ホール 駅前店">
-<label>台の名前（機種名）</label><input id="machine" placeholder="例：P大海物語5">
+<label>⌂ お店 / 場所</label><input id="shop" list="shops" placeholder="例：〇〇ホール 駅前店"><datalist id="shops"></datalist><div class="chips" id="shopChips" style="margin:8px 0 0"></div>
+<label id="machineLabel">台の名前（機種名）</label><input id="machine" list="machines" placeholder="例：P大海物語5"><datalist id="machines"></datalist><div class="chips" id="machineChips" style="margin:8px 0 0"></div>
 <div class="grid2"><div><label>投資額（円）</label><input id="invest" type="number" value="0" oninput="calc()"><div class="quick"><button onclick="add('invest',1000)">+1千</button><button onclick="add('invest',5000)">+5千</button><button onclick="add('invest',10000)">+10千</button></div></div>
 <div><label>回収額（円）</label><input id="return" type="number" value="0" oninput="calc()"><div class="quick"><button onclick="add('return',1000)">+1千</button><button onclick="add('return',5000)">+5千</button><button onclick="add('return',10000)">+10千</button></div></div></div>
 <div class="profit"><span>↗ 収支</span><span id="profit">¥0</span></div>
@@ -39,23 +42,30 @@ a{color:#7fd1b9}.del{float:right;padding:6px 12px}.plus{color:#7fe0a8}.minus{col
 </div>
 <h2>記録一覧</h2><div id="list"></div>
 <script>
-let type='パチンコ',cat='ミドル',imgData='';
-const catMap={'パチンコ':['甘デジ','ライトミドル','ミドル','MAX','その他'],'スロット':['Aタイプ','AT','ART','スマスロ','その他']};
+let type='パチンコ',cat='ミドル',imgData='',period='今月';
+const catMap={'パチンコ':['甘デジ','ライトミドル','ミドル','MAX','その他'],'スロット':['Aタイプ','AT','ART','スマスロ','その他'],'競輪':['競輪場','ネット','その他'],'競馬':['中央','地方','ネット','その他']};
 const $=id=>document.getElementById(id);
 $('date').value=new Date().toISOString().slice(0,10);
-function setType(t){type=t;$('tP').className=t=='パチンコ'?'on':'';$('tS').className=t=='スロット'?'on':'';cat=catMap[t][t=='パチンコ'?2:0];drawCats()}
+function setType(t){type=t;$('types').innerHTML=Object.keys(catMap).map(x=>`<button class="${x==t?'on':''}" onclick="setType('${x}')">${x}</button>`).join('');cat=catMap[t][t=='パチンコ'?2:0];$('machineLabel').textContent=(t=='パチンコ'||t=='スロット')?'台の名前（機種名）':'名前（レース名など）';drawCats()}
+function drawPeriods(){$('periods').innerHTML=['今日','今週','今月','今年','全期間','指定'].map(x=>`<button class="${x==period?'on':''}" onclick="period='${x}';drawPeriods();render()">${x}</button>`).join('')}
+function inPeriod(x){let d=new Date(x.date+'T00:00:00'),n=new Date();n.setHours(0,0,0,0);if(period=='全期間')return true;if(period=='今日')return d.getTime()==n.getTime();if(period=='今月')return d.getFullYear()==n.getFullYear()&&d.getMonth()==n.getMonth();if(period=='今年')return d.getFullYear()==n.getFullYear();if(period=='今週'){let s=new Date(n);s.setDate(n.getDate()-((n.getDay()+6)%7));let e=new Date(s);e.setDate(s.getDate()+7);return d>=s&&d<e}let f=$('from').value,t=$('to').value;return(!f||x.date>=f)&&(!t||x.date<=t)}
 function drawCats(){$('cats').innerHTML=catMap[type].map(c=>`<button class="${c==cat?'on':''}" onclick="cat='${c}';drawCats()">${c}</button>`).join('')}
 function add(id,v){$(id).value=(+$(id).value||0)+v;calc()}
 function calc(){let p=(+$('return').value||0)-(+$('invest').value||0);$('profit').textContent='¥'+p.toLocaleString();$('profit').className=p>=0?'plus':'minus'}
 function firstLine(){let s=$('memo').value.trim().split('\n')[0];if(s)$('machine').value=s}
 $('img').onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader();r.onload=()=>imgData=r.result;r.readAsDataURL(f)};
 function load(){return JSON.parse(localStorage.getItem('gamble2')||'[]')}
-function save(){let a=load();a.unshift({date:$('date').value,type,cat,num:$('num').value,shop:$('shop').value,machine:$('machine').value,invest:+$('invest').value||0,ret:+$('return').value||0,url:$('url').value,memo:$('memo').value,img:imgData});localStorage.setItem('gamble2',JSON.stringify(a));imgData='';$('img').value='';render();alert('記録したよ！')}
+function save(){let a=load();a.unshift({date:$('date').value,type,cat,num:$('num').value,shop:$('shop').value,machine:$('machine').value,invest:+$('invest').value||0,ret:+$('return').value||0,url:$('url').value,memo:$('memo').value,img:imgData});localStorage.setItem('gamble2',JSON.stringify(a));imgData='';$('img').value='';$('invest').value=0;$('return').value=0;$('url').value='';$('memo').value='';calc();render();alert('記録したよ！')}
 function del(i){let a=load();a.splice(i,1);localStorage.setItem('gamble2',JSON.stringify(a));render()}
 function render(){let a=load(),now=new Date(),ym=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
 let tot=a.reduce((s,x)=>s+x.ret-x.invest,0),m=a.filter(x=>x.date.startsWith(ym));
 $('total').textContent='¥'+tot.toLocaleString();$('count').textContent=a.length+'件の記録';
 $('month').textContent='¥'+m.reduce((s,x)=>s+x.ret-x.invest,0).toLocaleString();$('mcount').textContent=m.length+'件';
+let pa=a.filter(inPeriod),psum=pa.reduce((s,x)=>s+x.ret-x.invest,0);$('plabel').textContent=period;$('psum').textContent='¥'+psum.toLocaleString();$('psum').className=psum>=0?'plus':'minus';$('pcount').textContent=pa.length+'件 / 勝ち '+pa.filter(x=>x.ret>x.invest).length+'件';
+let uniq=k=>[...new Set(a.map(x=>x[k]).filter(Boolean))];
+$('shops').innerHTML=uniq('shop').map(v=>`<option value="${v}">`).join('');$('machines').innerHTML=uniq('machine').map(v=>`<option value="${v}">`).join('');
+$('shopChips').innerHTML=uniq('shop').slice(0,8).map(v=>`<button onclick="document.getElementById('shop').value=this.textContent">${v}</button>`).join('');
+$('machineChips').innerHTML=uniq('machine').slice(0,8).map(v=>`<button onclick="document.getElementById('machine').value=this.textContent">${v}</button>`).join('');
 $('list').innerHTML=a.map((x,i)=>{let p=x.ret-x.invest;return `<div class="rec"><button class="del" onclick="del(${i})">削除</button><b>${x.date} ${x.type}・${x.cat}</b><br>${x.shop||''} ${x.machine||''} ${x.num?'#'+x.num:''}<br>投資 ¥${x.invest.toLocaleString()} → 回収 ¥${x.ret.toLocaleString()} <b class="${p>=0?'plus':'minus'}">${p>=0?'+':''}¥${p.toLocaleString()}</b>${x.url?`<br><a href="${x.url}" target="_blank">URLを開く</a>`:''}${x.memo?`<br>${x.memo.replace(/\n/g,'<br>')}`:''}${x.img?`<img src="${x.img}">`:''}</div>`}).join('')||'<p>まだ記録なし</p>'}
-setType('パチンコ');calc();render();
+setType('パチンコ');drawPeriods();calc();render();
 </script></body></html>
