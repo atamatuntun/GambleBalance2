@@ -226,6 +226,26 @@ let sorted=[...my].sort((a,b)=>a-b);
 let exact=all.filter(d=>JSON.stringify(kGame.startsWith('numbers')?d.nums:[...d.nums].sort((a,b)=>a-b))==JSON.stringify(kGame.startsWith('numbers')?my:sorted));
 let html=`<p><b>${my.map(n=>kGame.startsWith('numbers')?n:String(n).padStart(2,'0')).join(' ')}</b></p>`;
 if(kGame=='bingo5')html+=bingoGrid({nums:sorted});
+let lastD=all[all.length-1];
+html+=`<div class="stat" style="margin:10px 0"><span class="mut">最新 第${lastD.no}回（${lastD.date}）と照合</span>`;
+if(kGame.startsWith('numbers')){
+ let pos=my.map((n,i)=>n==lastD.nums[i]);
+ html+=`<b>${pos.filter(Boolean).length}桁一致</b><p style="margin:6px 0">最新 ${lastD.nums.join(' ')}<br>自分 ${my.map((n,i)=>pos[i]?`<span style="color:#7fe0a8;font-weight:bold">${n}</span>`:n).join(' ')}</p>`;
+ let boxHit=[...my].sort().join()==[...lastD.nums].sort().join();
+ html+=`<p style="margin:4px 0">${boxHit?'🎉 ボックス一致！':'ボックスは不一致'}</p>`;
+}else{
+ let hit=my.filter(n=>lastD.nums.includes(n)),bhit=my.filter(n=>lastD.bonus.includes(n));
+ html+=`<b>${hit.length}個一致</b><p style="margin:6px 0">当たってた数字：${hit.length?hit.map(n=>String(n).padStart(2,'0')).join(' '):'なし'}${bhit.length?'<br>ボーナス一致：'+bhit.map(n=>String(n).padStart(2,'0')).join(' '):''}</p>`;
+ if(kGame=='bingo5'){
+  let cells=[...sorted.slice(0,4),'FREE',...sorted.slice(4)];
+  let ok=cells.map(x=>x=='FREE'||lastD.nums.includes(x));
+  let lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+  let done=lines.filter(L=>L.every(i=>ok[i])).length;
+  let reach=lines.filter(L=>L.filter(i=>ok[i]).length==2).length;
+  html+=`<p style="margin:4px 0">そろったライン：<b>${done}本</b> / リーチ：${reach}本</p>`;
+ }
+}
+html+='</div>';
 html+=`<p>この組み合わせがそのまま出た回数：<b>${exact.length}回</b>${exact.length?'（第'+exact.map(d=>d.no).join('・第')+'回）':''}</p>`;
 if(kGame.startsWith('numbers')){
  let box=all.filter(d=>JSON.stringify([...d.nums].sort())==JSON.stringify([...my].sort()));
