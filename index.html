@@ -26,6 +26,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;text-align:cente
 .bingo{display:grid;grid-template-columns:repeat(3,64px);gap:8px;justify-content:center;margin:10px 0}
 .bingo div{background:#2f6b5c;border-radius:14px;height:56px;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:20px}
 .bingo .free{background:#c9962e;color:#111;font-size:15px}
+.calhead{display:flex;justify-content:space-between;align-items:center;margin:10px 0}.calhead button{padding:9px 16px}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.cal .dow{text-align:center;color:#bbb;font-size:12px;padding:4px 0}.cal .day{min-height:58px;border-radius:11px;background:#171510;padding:5px 2px;text-align:center;font-size:14px}.cal .day small{display:block;font-size:10px;margin-top:3px;word-break:break-all}.cal .win{background:#23483d}.cal .lose{background:#4a2b2b}.cal .zero{background:#332f24}.cal .sel{outline:2px solid #c9962e}.cal .blank{background:transparent}
 </style></head><body>
 <div class="small">パチ・スロ収支帳（試作）</div><div class="head"><h1>収支記録</h1><button class="green" onclick="showPage('input')">＋ 入力する</button></div>
 
@@ -51,7 +52,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;text-align:cente
 <p id="detail" style="color:#ccc"></p>
 <label>検索したものを貼り付け</label>
 <label style="font-weight:normal">URL（P-WORLD・DMMぱちタウンなど）</label><input id="url" placeholder="https://...">
-<label style="font-weight:normal">検索した文字</label><textarea id="memo" rows="4"></textarea>
+<label style="font-weight:normal">検索した文字</label><textarea id="memo" rows="4" placeholder="#朝一 #イベント日 のようにタグも書けるよ"></textarea><div class="chips" id="tagChips" style="margin:8px 0"></div>
 <button style="width:100%;margin-top:10px;background:#c9962e;color:#fff" onclick="firstLine()">貼った文字の1行目を台名に入れる</button>
 <label>画像</label><input type="file" id="img" accept="image/*">
 <button class="save" onclick="save()">この内容で記録する</button>
@@ -61,6 +62,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;text-align:cente
 <div class="panel"><b>期間合計</b><div class="chips" id="periods"></div>
 <div class="dategrid"><div><label>開始</label><input type="date" id="from" onchange="period='指定';drawPeriods();render()"></div><div><label>終了</label><input type="date" id="to" onchange="period='指定';drawPeriods();render()"></div></div>
 <div class="profit"><span id="plabel">今月</span><span id="psum">¥0</span></div><p id="pcount" style="color:#ccc"></p></div>
+<div class="panel"><b>📅 カレンダー</b><div id="calendar"></div><div id="calDetail"></div></div>
 <div class="panel"><b>集計</b><div class="chips" id="groupTabs"></div><div id="groups"></div></div>
 </div>
 
@@ -143,11 +145,30 @@ function restoreFromFile(input){let f=input.files[0];if(!f)return;let r=new File
 function restore(){try{let d=JSON.parse($('restoreText').value);if(!confirm('今の記録を、貼った内容に入れ替えるよ？'))return;localStorage.setItem('gamble2',JSON.stringify(d.records||[]));localStorage.setItem('gamble2_balls',JSON.stringify(d.balls||{}));if(d.tickets)localStorage.setItem('kujiTickets',JSON.stringify(d.tickets));render();tRender();alert('復元したよ！')}catch(e){alert('貼った内容が読めなかった…')}}
 function drawPeriods(){$('periods').innerHTML=['今日','今週','今月','今年','全期間','指定'].map(x=>`<button class="${x==period?'on':''}" onclick="period='${x}';drawPeriods();render()">${x}</button>`).join('')}
 function inPeriod(x){let d=new Date(x.date+'T00:00:00'),n=new Date();n.setHours(0,0,0,0);if(period=='全期間')return true;if(period=='今日')return d.getTime()==n.getTime();if(period=='今月')return d.getFullYear()==n.getFullYear()&&d.getMonth()==n.getMonth();if(period=='今年')return d.getFullYear()==n.getFullYear();if(period=='今週'){let s=new Date(n);s.setDate(n.getDate()-((n.getDay()+6)%7));let e=new Date(s);e.setDate(s.getDate()+7);return d>=s&&d<e}let f=$('from').value,t=$('to').value;return(!f||x.date>=f)&&(!t||x.date<=t)}
-function drawGroups(a){let tabs=[['type','種類ごと'],['shop','店ごと'],['machine','台ごと'],['rateLabel','レートごと']];
+function drawGroups(a){let tabs=[['type','種類ごと'],['shop','店ごと'],['machine','台ごと'],['rateLabel','レートごと'],['tag','タグごと']];
 $('groupTabs').innerHTML=tabs.map(t=>`<button class="${groupBy==t[0]?'on':''}" onclick="groupBy='${t[0]}';render()">${t[1]}</button>`).join('');
-let m={};a.forEach(x=>{let k=groupBy=='rateLabel'?((x.investBalls||x.retBalls)?x.rate+'円レート'+((x.investCash||x.retCash)?'＋現金':''):'現金のみ'):(x[groupBy]||'(なし)');m[k]=m[k]||{sum:0,n:0,win:0};m[k].sum+=x.ret-x.invest;m[k].n++;if(x.ret>x.invest)m[k].win++});
+let m={};a.forEach(x=>{let ks=groupBy=='tag'?(tagsOf(x).length?tagsOf(x):['(タグなし)']):[groupBy=='rateLabel'?((x.investBalls||x.retBalls)?x.rate+'円レート'+((x.investCash||x.retCash)?'＋現金':''):'現金のみ'):(x[groupBy]||'(なし)')];ks.forEach(k=>{m[k]=m[k]||{sum:0,n:0,win:0};m[k].sum+=x.ret-x.invest;m[k].n++;if(x.ret>x.invest)m[k].win++})});
 $('groups').innerHTML=Object.entries(m).sort((x,y)=>y[1].sum-x[1].sum).map(([k,v])=>`<div class="profit" style="margin-top:8px;padding:14px"><span>${k}<br><small style="color:#ccc">${v.n}件 / 勝ち${v.win}件</small></span><span class="${v.sum>=0?'plus':'minus'}">¥${v.sum.toLocaleString()}</span></div>`).join('')||'<p>まだ記録なし</p>';
 let b=loadBalls();$('balls').innerHTML=Object.entries(b).sort((x,y)=>y[1]-x[1]).map(([k,v])=>{let[a2,r2]=k.split('|');return `<div class="profit" style="margin-top:8px;padding:14px" onclick="document.getElementById('ballShop').value=this.dataset.s;if(this.dataset.r)document.getElementById('ballRate').value=this.dataset.r" data-s="${a2}" data-r="${r2||''}"><span>${a2}${r2?'<br><small style="color:#ccc">'+r2+'円レート</small>':''}</span><span>${v.toLocaleString()} 玉・枚</span></div>`}).join('')||'<p style="color:#ccc">まだ貯玉の記録なし</p>'}
+
+let calDate=new Date();calDate.setDate(1);let calSel='';
+function tagsOf(x){return [...new Set(((x.memo||'').match(/#[^\s#、,。]+/g)||[]))]}
+function addTag(t){let e=$('memo');if(!e.value.includes(t))e.value=(e.value.trim()?e.value.trim()+' ':'')+t+' ';e.focus()}
+function calMove(n){calDate.setMonth(calDate.getMonth()+n);calSel='';render()}
+function calPick(d){calSel=calSel==d?'':d;render()}
+function drawCalendar(a){let y=calDate.getFullYear(),mo=calDate.getMonth(),ym=y+'-'+String(mo+1).padStart(2,'0');
+let by={};a.filter(x=>x.date&&x.date.startsWith(ym)).forEach(x=>{by[x.date]=by[x.date]||{sum:0,n:0};by[x.date].sum+=x.ret-x.invest;by[x.date].n++});
+let total=Object.values(by).reduce((s,v)=>s+v.sum,0),days=Object.keys(by).length;
+let first=new Date(y,mo,1).getDay(),last=new Date(y,mo+1,0).getDate(),h='';
+h+=`<div class="calhead"><button onclick="calMove(-1)">◀</button><b>${y}年${mo+1}月</b><button onclick="calMove(1)">▶</button></div>`;
+h+=`<p class="mut" style="margin:4px 0 10px">合計 <b class="${total>=0?'plus':'minus'}">¥${total.toLocaleString()}</b> / ${days}日</p><div class="cal">`;
+h+='日月火水木金土'.split('').map(d=>`<div class="dow">${d}</div>`).join('');
+for(let i=0;i<first;i++)h+='<div class="day blank"></div>';
+for(let d=1;d<=last;d++){let ds=ym+'-'+String(d).padStart(2,'0'),v=by[ds];let cls=v?(v.sum>0?'win':v.sum<0?'lose':'zero'):'';
+h+=`<div class="day ${cls} ${calSel==ds?'sel':''}" onclick="calPick('${ds}')">${d}${v?`<small class="${v.sum>=0?'plus':'minus'}">${v.sum>=0?'+':''}${v.sum.toLocaleString()}</small>`:''}</div>`}
+h+='</div>';$('calendar').innerHTML=h;
+let sel=a.filter(x=>x.date==calSel);
+$('calDetail').innerHTML=calSel?`<p><b>${calSel}</b> ${sel.length}件 / ¥${sel.reduce((s,x)=>s+x.ret-x.invest,0).toLocaleString()}</p>`+sel.map(x=>`<div class="rec"><b>${x.type}・${x.cat}</b> ${x.shop||''} ${x.machine||''}<br>投資 ¥${x.invest.toLocaleString()} → 回収 ¥${x.ret.toLocaleString()} <b class="${x.ret-x.invest>=0?'plus':'minus'}">${x.ret-x.invest>=0?'+':''}¥${(x.ret-x.invest).toLocaleString()}</b>${x.memo?`<br>${x.memo.replace(/\n/g,'<br>')}`:''}</div>`).join('')||'<p class="mut">この日の記録なし</p>':''}
 function render(){let a=load(),now=new Date(),ym=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0');
 let tot=a.reduce((s,x)=>s+x.ret-x.invest,0),m=a.filter(x=>x.date.startsWith(ym));
 $('total').textContent='¥'+tot.toLocaleString();$('count').textContent=a.length+'件の記録';
@@ -157,7 +178,9 @@ let uniq=k=>[...new Set(a.map(x=>x[k]).filter(Boolean))];
 $('shops').innerHTML=uniq('shop').map(v=>`<option value="${v}">`).join('');$('machines').innerHTML=uniq('machine').map(v=>`<option value="${v}">`).join('');
 $('shopChips').innerHTML=uniq('shop').slice(0,8).map(v=>`<button onclick="document.getElementById('shop').value=this.textContent">${v}</button>`).join('');
 $('machineChips').innerHTML=uniq('machine').slice(0,8).map(v=>`<button onclick="document.getElementById('machine').value=this.textContent">${v}</button>`).join('');
-drawGroups(a);
+drawGroups(a);drawCalendar(a);
+let tagCount={};a.forEach(x=>tagsOf(x).forEach(t=>tagCount[t]=(tagCount[t]||0)+1));
+$('tagChips').innerHTML=Object.entries(tagCount).sort((x,y)=>y[1]-x[1]).slice(0,10).map(([t])=>`<button onclick="addTag(this.textContent)">${t}</button>`).join('');
 $('list').innerHTML=a.map((x,i)=>{let p=x.ret-x.invest;return `<div class="rec"><button class="del" onclick="del(${i})">削除</button><b>${x.date} ${x.type}・${x.cat}</b><br>${x.shop||''} ${x.machine||''} ${x.num?'#'+x.num:''}<br>投資 ¥${x.invest.toLocaleString()}（現金¥${(x.investCash??x.invest).toLocaleString()}＋貯玉${(x.investBalls||0).toLocaleString()}） → 回収 ¥${x.ret.toLocaleString()}（現金¥${(x.retCash??x.ret).toLocaleString()}＋貯玉${(x.retBalls||0).toLocaleString()}）${x.rate?' '+x.rate+'円レート':''} <b class="${p>=0?'plus':'minus'}">${p>=0?'+':''}¥${p.toLocaleString()}</b>${x.url?`<br><a href="${x.url}" target="_blank">URLを開く</a>`:''}${x.memo?`<br>${x.memo.replace(/\n/g,'<br>')}`:''}${x.img?`<img src="${x.img}">`:''}</div>`}).join('')||'<p>まだ記録なし</p>'}
 
 const KG={numbers3:['ナンバーズ3',0,9],numbers4:['ナンバーズ4',0,9],loto6:['ロト6',1,43],loto7:['ロト7',1,37],miniloto:['ミニロト',1,31],bingo5:['ビンゴ5',1,40]};
