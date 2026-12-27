@@ -55,7 +55,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;text-align:cente
 <label style="font-weight:normal">検索した文字</label><textarea id="memo" rows="4" placeholder="#朝一 #イベント日 のようにタグも書けるよ"></textarea><div class="chips" id="tagChips" style="margin:8px 0"></div>
 <button style="width:100%;margin-top:10px;background:#c9962e;color:#fff" onclick="firstLine()">貼った文字の1行目を台名に入れる</button>
 <label>画像</label><input type="file" id="img" accept="image/*">
-<button class="save" onclick="save()">この内容で記録する</button>
+<button class="save" id="saveBtn" onclick="save()">この内容で記録する</button><button id="cancelEdit" style="width:100%;margin-top:10px;display:none" onclick="cancelEdit()">修正をやめる</button>
 </div></div>
 
 <div class="page" id="page-summary">
@@ -115,7 +115,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;text-align:cente
 let type='パチンコ',cat='ミドル',imgData='',period='今月',groupBy='type';
 const catMap={'パチンコ':['甘デジ','ライトミドル','ミドル','MAX','その他'],'スロット':['Aタイプ','AT','ART','スマスロ','その他'],'競輪':['競輪場','ネット','その他'],'競馬':['中央','地方','ネット','その他'],'宝くじ':['ナンバーズ3','ナンバーズ4','ロト6','ロト7','ミニロト','ビンゴ5']};
 const $=id=>document.getElementById(id),num=id=>+$(id).value||0;
-$('date').value=new Date().toISOString().slice(0,10);
+function todayStr(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}$('date').value=todayStr();let editIndex=-1;
 function showPage(p){['input','summary','balls','kuji','list'].forEach(x=>{$('page-'+x).className='page'+(x==p?' on':'');$('nav-'+x).className=x==p?'on':''});window.scrollTo(0,0)}
 function setType(t){type=t;$('types').innerHTML=Object.keys(catMap).map(x=>`<button class="${x==t?'on':''}" onclick="setType('${x}')">${x}</button>`).join('');cat=catMap[t][t=='パチンコ'?2:0];$('machineLabel').textContent=(t=='パチンコ'||t=='スロット')?'台の名前（機種名）':'名前（レース名など）';drawCats()}
 function drawCats(){$('cats').innerHTML=catMap[type].map(c=>`<button class="${c==cat?'on':''}" onclick="cat='${c}';drawCats()">${c}</button>`).join('')}
@@ -129,12 +129,17 @@ $('img').onchange=e=>{let f=e.target.files[0];if(!f)return;let r=new FileReader(
 function load(){return JSON.parse(localStorage.getItem('gamble2')||'[]')}
 function loadBalls(){return JSON.parse(localStorage.getItem('gamble2_balls')||'{}')}
 function ballKey(shop,rate){return shop+'|'+rate}
+function cancelEdit(){editIndex=-1;$('saveBtn').textContent='この内容で記録する';$('cancelEdit').style.display='none';imgData='';$('img').value='';['invest','return','investB','returnB'].forEach(id=>$(id).value=0);$('url').value='';$('memo').value='';$('date').value=todayStr();calc()}
+function editRec(i){let x=load()[i];if(!x)return;editIndex=i;setType(x.type);cat=x.cat;drawCats();$('date').value=x.date;$('num').value=x.num||'';$('shop').value=x.shop||'';$('machine').value=x.machine||'';if(x.rate)$('rate').value=x.rate;drawRates();$('invest').value=x.investCash??x.invest;$('return').value=x.retCash??x.ret;$('investB').value=x.investBalls||0;$('returnB').value=x.retBalls||0;$('url').value=x.url||'';$('memo').value=x.memo||'';imgData=x.img||'';$('saveBtn').textContent='修正を保存する';$('cancelEdit').style.display='block';calc();showPage('input')}
 function save(){let t=totals();
 if((t.invB||t.retB)&&!$('shop').value.trim()){alert('貯玉を使うときはお店を入れてね');return}
-let a=load();a.unshift({date:$('date').value,type,cat,num:$('num').value,shop:$('shop').value,machine:$('machine').value,rate:(t.invB||t.retB)?t.rate:null,investCash:t.invCash,retCash:t.retCash,investBalls:t.invB,retBalls:t.retB,invest:t.invest,ret:t.ret,url:$('url').value,memo:$('memo').value,img:imgData});
-localStorage.setItem('gamble2',JSON.stringify(a));
-if(t.invB||t.retB){let b=loadBalls(),k=ballKey($('shop').value.trim(),t.rate);b[k]=(b[k]||0)-t.invB+t.retB;localStorage.setItem('gamble2_balls',JSON.stringify(b))}
-imgData='';$('img').value='';['invest','return','investB','returnB'].forEach(id=>$(id).value=0);$('url').value='';$('memo').value='';calc();render();alert('記録したよ！')}
+if(!$('date').value)$('date').value=todayStr();
+let a=load(),rec={date:$('date').value,type,cat,num:$('num').value,shop:$('shop').value,machine:$('machine').value,rate:(t.invB||t.retB)?t.rate:null,investCash:t.invCash,retCash:t.retCash,investBalls:t.invB,retBalls:t.retB,invest:t.invest,ret:t.ret,url:$('url').value,memo:$('memo').value,img:imgData};
+let b=loadBalls();
+if(editIndex>=0&&a[editIndex]){let old=a[editIndex];if(old.investBalls||old.retBalls){let k=ballKey((old.shop||'').trim(),old.rate);b[k]=(b[k]||0)+(old.investBalls||0)-(old.retBalls||0)}a[editIndex]=rec}else a.unshift(rec);
+if(t.invB||t.retB){let k=ballKey($('shop').value.trim(),t.rate);b[k]=(b[k]||0)-t.invB+t.retB}
+localStorage.setItem('gamble2_balls',JSON.stringify(b));localStorage.setItem('gamble2',JSON.stringify(a));
+let wasEdit=editIndex>=0;cancelEdit();render();alert(wasEdit?'修正したよ！':'記録したよ！')}
 function del(i){let a=load(),x=a[i];if(x&&(x.investBalls||x.retBalls)){let b=loadBalls(),k=ballKey((x.shop||'').trim(),x.rate);b[k]=(b[k]||0)+(x.investBalls||0)-(x.retBalls||0);localStorage.setItem('gamble2_balls',JSON.stringify(b))}a.splice(i,1);localStorage.setItem('gamble2',JSON.stringify(a));render()}
 function changeBalls(sign){let shop=$('ballShop').value.trim(),amt=Math.abs(num('ballAmt'));if(!shop||!amt){alert('お店と数を入れてね');return}let b=loadBalls(),k=ballKey(shop,num('ballRate'));b[k]=(b[k]||0)+sign*amt;localStorage.setItem('gamble2_balls',JSON.stringify(b));$('ballAmt').value=0;render();alert(shop+'（'+$('ballRate').value+'円）：'+b[k].toLocaleString())}
 function backup(){let data=JSON.stringify({records:load(),balls:loadBalls(),tickets:loadTickets()});$('restoreText').value=data;if(navigator.clipboard)navigator.clipboard.writeText(data);alert('コピーしたよ！メモ帳などに貼って保存してね')}
@@ -181,7 +186,7 @@ $('machineChips').innerHTML=uniq('machine').slice(0,8).map(v=>`<button onclick="
 drawGroups(a);drawCalendar(a);
 let tagCount={};a.forEach(x=>tagsOf(x).forEach(t=>tagCount[t]=(tagCount[t]||0)+1));
 $('tagChips').innerHTML=Object.entries(tagCount).sort((x,y)=>y[1]-x[1]).slice(0,10).map(([t])=>`<button onclick="addTag(this.textContent)">${t}</button>`).join('');
-$('list').innerHTML=a.map((x,i)=>{let p=x.ret-x.invest;return `<div class="rec"><button class="del" onclick="del(${i})">削除</button><b>${x.date} ${x.type}・${x.cat}</b><br>${x.shop||''} ${x.machine||''} ${x.num?'#'+x.num:''}<br>投資 ¥${x.invest.toLocaleString()}（現金¥${(x.investCash??x.invest).toLocaleString()}＋貯玉${(x.investBalls||0).toLocaleString()}） → 回収 ¥${x.ret.toLocaleString()}（現金¥${(x.retCash??x.ret).toLocaleString()}＋貯玉${(x.retBalls||0).toLocaleString()}）${x.rate?' '+x.rate+'円レート':''} <b class="${p>=0?'plus':'minus'}">${p>=0?'+':''}¥${p.toLocaleString()}</b>${x.url?`<br><a href="${x.url}" target="_blank">URLを開く</a>`:''}${x.memo?`<br>${x.memo.replace(/\n/g,'<br>')}`:''}${x.img?`<img src="${x.img}">`:''}</div>`}).join('')||'<p>まだ記録なし</p>'}
+$('list').innerHTML=a.map((x,i)=>{let p=x.ret-x.invest;return `<div class="rec"><button class="del" onclick="del(${i})">削除</button><button class="del" style="margin-right:6px" onclick="editRec(${i})">修正</button><b>${x.date} ${x.type}・${x.cat}</b><br>${x.shop||''} ${x.machine||''} ${x.num?'#'+x.num:''}<br>投資 ¥${x.invest.toLocaleString()}（現金¥${(x.investCash??x.invest).toLocaleString()}＋貯玉${(x.investBalls||0).toLocaleString()}） → 回収 ¥${x.ret.toLocaleString()}（現金¥${(x.retCash??x.ret).toLocaleString()}＋貯玉${(x.retBalls||0).toLocaleString()}）${x.rate?' '+x.rate+'円レート':''} <b class="${p>=0?'plus':'minus'}">${p>=0?'+':''}¥${p.toLocaleString()}</b>${x.url?`<br><a href="${x.url}" target="_blank">URLを開く</a>`:''}${x.memo?`<br>${x.memo.replace(/\n/g,'<br>')}`:''}${x.img?`<img src="${x.img}">`:''}</div>`}).join('')||'<p>まだ記録なし</p>'}
 
 const KG={numbers3:['ナンバーズ3',0,9],numbers4:['ナンバーズ4',0,9],loto6:['ロト6',1,43],loto7:['ロト7',1,37],miniloto:['ミニロト',1,31],bingo5:['ビンゴ5',1,40]};
 let KDATA=null,kGame='loto6',kPeriod=0,kSort='num';
