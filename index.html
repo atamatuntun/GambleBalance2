@@ -307,12 +307,14 @@ el.innerHTML=a.map(t=>{
  return `<div class="rec"><button class="del" onclick="tDel(${t.id})">削除</button>
  <b>${KG[t.game][0]} 第${t.no}回</b> ${t.nums.map(n=>t.game.startsWith('numbers')?n:String(n).padStart(2,'0')).join(' ')}<br>
  買った金額 ¥${t.buy.toLocaleString()}<br>${status}
- ${d&&!t.done?`<div class="grid2" style="margin-top:8px"><input id="prize-${t.id}" type="number" placeholder="当たった金額（円）" value="0">
- <button class="green" onclick="tReflect(${t.id})">収支に反映する</button></div>`:''}</div>`}).join('')||'<p class="mut">まだ登録なし</p>'}
+ ${d?`<div class="grid2" style="margin-top:8px"><input id="prize-${t.id}" type="number" placeholder="当たった金額（円）" value="${t.prize||''}">
+ <button class="green" onclick="tReflect(${t.id})">${t.done?'金額を直して反映し直す':'収支に反映する'}</button></div>`:''}</div>`}).join('')||'<p class="mut">まだ登録なし</p>'}
 function tDel(id){saveTickets(loadTickets().filter(t=>t.id!=id));tRender()}
 function tReflect(id){let a=loadTickets(),t=a.find(x=>x.id==id);if(!t)return;
-let prize=num('prize-'+id);let rec=load();
-rec.unshift({date:new Date().toISOString().slice(0,10),type:'宝くじ',cat:KG[t.game][0],num:t.no,shop:'',machine:t.nums.join(' '),rate:null,investCash:t.buy,retCash:prize,investBalls:0,retBalls:0,invest:t.buy,ret:prize,url:'',memo:'第'+t.no+'回',img:''});
+let prize=num('prize-'+id);
+if(!confirm('買った金額 ¥'+t.buy.toLocaleString()+' / 当たった金額 ¥'+prize.toLocaleString()+' で収支に反映するよ？'))return;
+let rec=load().filter(x=>x.id!=t.recId);t.recId=Date.now();t.prize=prize;
+rec.unshift({id:t.recId,date:new Date().toISOString().slice(0,10),type:'宝くじ',cat:KG[t.game][0],num:t.no,shop:'',machine:t.nums.join(' '),rate:null,investCash:t.buy,retCash:prize,investBalls:0,retBalls:0,invest:t.buy,ret:prize,url:'',memo:'第'+t.no+'回',img:''});
 localStorage.setItem('gamble2',JSON.stringify(rec));t.done=true;saveTickets(a);render();tRender();alert('収支に反映したよ！')}
 
 setType('パチンコ');drawRates();drawPeriods();calc();render();
