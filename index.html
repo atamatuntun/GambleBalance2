@@ -105,7 +105,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;text-align:cente
 <div id="kfreq"></div></div>
 <div class="panel" id="kextra"></div>
 <div class="panel"><b>直近の結果</b><div id="krecent"></div></div>
-<button style="width:100%" onclick="kLoad()">データを読み直す</button></div>
+<button style="width:100%" onclick="kLoad(true)">データを読み直す</button></div>
 <div class="page" id="page-list"><h2>記録一覧</h2><div id="list"></div></div>
 <div class="nav"><button id="nav-input" class="on" onclick="showPage('input')">✏️ 入力</button><button id="nav-summary" onclick="showPage('summary')">📊 集計</button><button id="nav-balls" onclick="showPage('balls')">🟢 貯玉</button><button id="nav-kuji" onclick="showPage('kuji')">🎱 くじ</button><button id="nav-list" onclick="showPage('list')">📋 一覧</button></div>
 
@@ -211,11 +211,30 @@ function kRender(){
  $('krecent').innerHTML=all.slice(-20).reverse().map(d=>`<div style="margin:10px 0"><span class="mut">第${d.no}回 ${d.date}</span>`+(kGame=='bingo5'?bingoGrid(d,true):`<br>${balls(d)}`)+'</div>').join('');
  tRender();
 }
-async function kLoad(){
- let url='https://raw.githubusercontent.com/atamatuntun/KujiStats/main/data.json';
- try{let r=await fetch(url+'?t='+Date.now());KDATA=await r.json();localStorage.setItem('kujiCache',JSON.stringify(KDATA));}
- catch(e){let c=localStorage.getItem('kujiCache');if(c)KDATA=JSON.parse(c);else{$('kstatus').textContent='データが取れなかった…ネットを確認して「データを読み直す」を押してね';kRender();return}}
- kRender();
+// くじデータのキャッシュ（IndexedDB：収支データのlocalStorageとは別倉庫）
+function kdb(){return new Promise((res,rej)=>{let q=indexedDB.open('kujiCacheDB',1);q.onupgradeneeded=()=>q.result.createObjectStore('kv');q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)})}
+async function kCacheGet(){try{let db=await kdb();return await new Promise((res,rej)=>{let q=db.transaction('kv').objectStore('kv').get('data');q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error)})}catch(e){return null}}
+async function kCacheSet(v){try{let db=await kdb();await new Promise((res,rej)=>{let q=db.transaction('kv','readwrite').objectStore('kv').put(v,'data');q.onsuccess=()=>res();q.onerror=()=>rej(q.error)})}catch(e){}}
+async function kLoad(force){
+ let cached=await kCacheGet();
+ if(!cached){ // 旧方式(localStorage)のキャッシュがあれば引っ越し
+   let c=localStorage.getItem('kujiCache');
+   if(c){try{cached={savedAt:0,data:JSON.parse(c)};await kCacheSet(cached)}catch(e){}}
+ }
+ if(cached&&cached.data){KDATA=cached.data;kRender()} // まず貯めた分をすぐ表示
+ let age=cached?Date.now()-(cached.savedAt||0):Infinity;
+ if(!force&&cached&&age<6*60*60*1000)return; // 6時間以内なら取り直さない（通信ゼロ）
+ try{
+   let r=await fetch('https://raw.githubusercontent.com/atamatuntun/KujiStats/main/data.json?t='+Date.now());
+   if(!r.ok)throw new Error(r.status);
+   KDATA=await r.json();
+   await kCacheSet({savedAt:Date.now(),data:KDATA});
+   localStorage.removeItem('kujiCache'); // 旧倉庫を空けて収支データの容量を確保
+   kRender();
+ }catch(e){
+   if(!KDATA){$('kstatus').textContent='データが取れなかった…ネットを確認して「データを読み直す」を押してね';kRender()}
+   // キャッシュ表示中ならそのまま（オフラインでも見れる）
+ }
 }
 kRender();kLoad();
 
