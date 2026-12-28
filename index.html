@@ -223,6 +223,7 @@ let KDATA=null,kGame='loto6',kPeriod=0,kSort='num';
 function draws(){return KDATA.games[kGame]||[]}
 function sel(){let a=draws();return kPeriod?a.slice(-kPeriod):a}
 function balls(d){return d.nums.map(n=>`<span class="ball">${kGame.startsWith('numbers')?n:String(n).padStart(2,'0')}</span>`).join('')+(d.bonus.length?'<span class="mut">＋</span>'+d.bonus.map(n=>`<span class="ball b">${String(n).padStart(2,'0')}</span>`).join(''):'')}
+function carryBadge(d){if(kGame!='loto6'&&kGame!='loto7')return '';let v=d.carryover??d.carryOver??d.carry;let amt=(typeof v=='number'&&v>0)?' ¥'+v.toLocaleString():'';if(v)return ` <span style="background:#D97706;color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:bold">キャリーオーバー${amt}</span>`;let tiers=KDATA&&KDATA.prizes&&KDATA.prizes[kGame]&&KDATA.prizes[kGame][d.no];if(tiers&&!tiers['1等'])return ' <span style="background:#D97706;color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:bold">キャリーオーバー発生中</span>';return ''}
 function kRender(){
  $('kgames').innerHTML=Object.entries(KG).map(([k,v])=>`<button class="${k==kGame?'on':''}" onclick="kGame='${k}';kRender()">${v[0]}</button>`).join('');
  $('kperiods').innerHTML=[[0,'全期間'],[10,'直近10回'],[30,'直近30回'],[50,'直近50回'],[100,'直近100回'],[300,'直近300回']].map(([v,t])=>`<button class="${v==kPeriod?'on':''}" onclick="kPeriod=${v};kRender()">${t}</button>`).join('');
@@ -230,7 +231,7 @@ function kRender(){
  if(!KDATA)return;
  let all=draws(),a=sel(),last=all[all.length-1];
  $('kstatus').textContent=`${KG[kGame][0]}：第1回〜第${last.no}回（${all.length}回分） / 更新 ${KDATA.updated.slice(0,16).replace('T',' ')}`;
- $('klatest').innerHTML=`<b>最新 第${last.no}回 ${last.date}</b>`+(kGame=='bingo5'?bingoGrid(last):`<div style="margin-top:8px">${balls(last)}</div>`);
+ $('klatest').innerHTML=`<b>最新 第${last.no}回 ${last.date}</b>${carryBadge(last)}`+(kGame=='bingo5'?bingoGrid(last):`<div style="margin-top:8px">${balls(last)}</div>`);
  // summary
  let odd=a.reduce((s,d)=>s+d.nums.filter(n=>n%2).length,0),tot=a.reduce((s,d)=>s+d.nums.length,0);
  let sumAvg=a.reduce((s,d)=>s+d.nums.reduce((x,y)=>x+y,0),0)/a.length;
@@ -266,7 +267,7 @@ function kRender(){
    let top=Object.entries(pairs).sort((x,y)=>y[1]-x[1]).slice(0,15);
    $('kextra').innerHTML='<b>よく一緒に出るペア TOP15</b>'+top.map(([k,v])=>`<div class="krow"><span style="flex:1">${k.split('-').map(n=>String(n).padStart(2,'0')).join(' ・ ')}</span><b>${v}回</b></div>`).join('');
  }
- $('krecent').innerHTML=all.slice(-20).reverse().map(d=>`<div style="margin:10px 0"><span class="mut">第${d.no}回 ${d.date}</span>`+(kGame=='bingo5'?bingoGrid(d,true):`<br>${balls(d)}`)+'</div>').join('');
+ $('krecent').innerHTML=all.slice(-20).reverse().map(d=>`<div style="margin:10px 0"><span class="mut">第${d.no}回 ${d.date}</span>${carryBadge(d)}`+(kGame=='bingo5'?bingoGrid(d,true):`<br>${balls(d)}`)+'</div>').join('');
  tRender();
 }
 // くじデータのキャッシュ（IndexedDB：収支データのlocalStorageとは別倉庫）
