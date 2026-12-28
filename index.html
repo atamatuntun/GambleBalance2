@@ -40,7 +40,21 @@ body.compact .quick{gap:5px;margin-top:5px}body.compact .quick button{padding:7p
 body.compact .profit{padding:11px;margin-top:10px;font-size:17px;border-radius:13px}body.compact .save{padding:13px;margin-top:11px;font-size:16px}
 body.compact .rec{padding:10px;margin-top:7px}body.compact .nav{padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:5px}body.compact .nav button{padding:9px 1px}
 body.compact .cal .day{min-height:44px}body.compact #detail{margin:6px 0;font-size:13px}
-</style></head><body>
+
+/* 案A 色分け（レイアウト変更なし） */
+body{--accent:#2563EB}
+body[data-page="kuji"]{--accent:#D97706}
+body[data-page="balls"],body[data-page="list"]{--accent:#475569}
+body[data-page="summary"]{--accent:#2563EB}
+.small{color:var(--accent)}
+h1{color:#fff;border-left:6px solid var(--accent);padding-left:10px}
+.green,.save,.card.main,.chips button.on,.nav button.on{background:var(--accent);color:#fff}
+summary{color:var(--accent)}
+.ball{background:var(--accent)}
+.bingo div{background:var(--accent)}
+.bar i{background:var(--accent)}
+.cal .sel{outline-color:var(--accent)}
+</style></head><body data-page="input">
 <div class="small">パチ・スロ収支帳（試作）</div><div class="head"><h1>収支記録</h1><span><button id="compactBtn" onclick="toggleCompact()">コンパクト</button> <button class="green" onclick="showPage('input')">＋ 入力</button></span></div>
 
 <div class="page on" id="page-input">
@@ -129,7 +143,7 @@ let type='パチンコ',cat='ミドル',imgData='',period='今月',groupBy='type
 const catMap={'パチンコ':['甘デジ','ライトミドル','ミドル','MAX','その他'],'スロット':['Aタイプ','AT','ART','スマスロ','その他'],'競輪':['競輪場','ネット','その他'],'競馬':['中央','地方','ネット','その他'],'宝くじ':['ナンバーズ3','ナンバーズ4','ロト6','ロト7','ミニロト','ビンゴ5']};
 const $=id=>document.getElementById(id),num=id=>+$(id).value||0;
 function todayStr(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}$('date').value=todayStr();let editIndex=-1;function applyCompact(){let on=localStorage.getItem('gamble2_compact')=='1';document.body.classList.toggle('compact',on);$('compactBtn').textContent=on?'通常表示':'コンパクト'}function toggleCompact(){localStorage.setItem('gamble2_compact',document.body.classList.contains('compact')?'0':'1');applyCompact()}applyCompact();
-function showPage(p){['input','summary','balls','kuji','list'].forEach(x=>{$('page-'+x).className='page'+(x==p?' on':'');$('nav-'+x).className=x==p?'on':''});window.scrollTo(0,0)}
+function showPage(p){document.body.dataset.page=p;['input','summary','balls','kuji','list'].forEach(x=>{$('page-'+x).className='page'+(x==p?' on':'');$('nav-'+x).className=x==p?'on':''});window.scrollTo(0,0)}
 function setType(t){type=t;$('types').innerHTML=Object.keys(catMap).map(x=>`<button class="${x==t?'on':''}" onclick="setType('${x}')">${x}</button>`).join('');cat=catMap[t][t=='パチンコ'?2:0];$('machineLabel').textContent=(t=='パチンコ'||t=='スロット')?'台の名前（機種名）':'名前（レース名など）';drawCats()}
 function drawCats(){$('cats').innerHTML=catMap[type].map(c=>`<button class="${c==cat?'on':''}" onclick="cat='${c}';drawCats()">${c}</button>`).join('')}
 function drawRates(){let r=num('rate');$('rateChips').innerHTML=[4,1,0.5,20,5,2].map(x=>`<button class="${x==r?'on':''}" onclick="document.getElementById('rate').value=${x};drawRates();calc()">${x}円</button>`).join('')}
