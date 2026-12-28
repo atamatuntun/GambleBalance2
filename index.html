@@ -135,11 +135,11 @@ summary{color:var(--accent)}
 <div class="panel" id="kextra"></div>
 <div class="panel"><b>直近の結果</b><div id="krecent"></div></div>
 <button style="width:100%" onclick="kLoad(true)">データを読み直す</button></div>
-<div class="page" id="page-list"><h2>記録一覧</h2><div id="list"></div></div>
+<div class="page" id="page-list"><h2>記録一覧</h2><div class="chips" id="listTagChips" style="margin:8px 0"></div><p id="listTagInfo" class="mut" style="margin:4px 0"></p><div id="list"></div></div>
 <div class="nav"><button id="nav-input" class="on" onclick="showPage('input')">✏️ 入力</button><button id="nav-summary" onclick="showPage('summary')">📊 集計</button><button id="nav-balls" onclick="showPage('balls')">🟢 貯玉</button><button id="nav-kuji" onclick="showPage('kuji')">🎱 くじ</button><button id="nav-list" onclick="showPage('list')">📋 一覧</button></div>
 
 <script>
-let type='パチンコ',cat='ミドル',imgData='',period='今月',groupBy='type';
+let listShow=30,listTag='';let type='パチンコ',cat='ミドル',imgData='',period='今月',groupBy='type';
 const catMap={'パチンコ':['甘デジ','ライトミドル','ミドル','MAX','その他'],'スロット':['Aタイプ','AT','ART','スマスロ','その他'],'競輪':['競輪場','ネット','その他'],'競馬':['中央','地方','ネット','その他'],'宝くじ':['ナンバーズ3','ナンバーズ4','ロト6','ロト7','ミニロト','ビンゴ5']};
 const $=id=>document.getElementById(id),num=id=>+$(id).value||0;
 function todayStr(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}$('date').value=todayStr();let editIndex=-1;function applyCompact(){let on=localStorage.getItem('gamble2_compact')=='1';document.body.classList.toggle('compact',on);$('compactBtn').textContent=on?'通常表示':'コンパクト'}function toggleCompact(){localStorage.setItem('gamble2_compact',document.body.classList.contains('compact')?'0':'1');applyCompact()}applyCompact();
@@ -180,7 +180,7 @@ function inPeriod(x){let d=new Date(x.date+'T00:00:00'),n=new Date();n.setHours(
 function drawGroups(a){let tabs=[['type','種類ごと'],['shop','店ごと'],['machine','台ごと'],['rateLabel','レートごと'],['tag','タグごと']];
 $('groupTabs').innerHTML=tabs.map(t=>`<button class="${groupBy==t[0]?'on':''}" onclick="groupBy='${t[0]}';render()">${t[1]}</button>`).join('');
 let m={};a.forEach(x=>{let ks=groupBy=='tag'?(tagsOf(x).length?tagsOf(x):['(タグなし)']):[groupBy=='rateLabel'?((x.investBalls||x.retBalls)?x.rate+'円レート'+((x.investCash||x.retCash)?'＋現金':''):'現金のみ'):(x[groupBy]||'(なし)')];ks.forEach(k=>{m[k]=m[k]||{sum:0,n:0,win:0};m[k].sum+=x.ret-x.invest;m[k].n++;if(x.ret>x.invest)m[k].win++})});
-$('groups').innerHTML=Object.entries(m).sort((x,y)=>y[1].sum-x[1].sum).map(([k,v])=>`<div class="profit" style="margin-top:8px;padding:14px"><span>${k}<br><small style="color:#ccc">${v.n}件 / 勝ち${v.win}件</small></span><span class="${v.sum>=0?'plus':'minus'}">¥${v.sum.toLocaleString()}</span></div>`).join('')||'<p>まだ記録なし</p>';
+$('groups').innerHTML=Object.entries(m).sort((x,y)=>y[1].sum-x[1].sum).map(([k,v])=>`<div class="profit" style="margin-top:8px;padding:14px"><span>${k}<br><small style="color:#ccc">${v.n}件 / 勝ち${v.win}件</small></span><span class="${v.sum>=0?'plus':'minus'}">¥${v.sum.toLocaleString()}</span></div>`).join('')||'<p>該当する記録なし</p>';
 let b=loadBalls();$('balls').innerHTML=Object.entries(b).sort((x,y)=>y[1]-x[1]).map(([k,v])=>{let[a2,r2]=k.split('|');return `<div class="profit" style="margin-top:8px;padding:14px" onclick="document.getElementById('ballShop').value=this.dataset.s;if(this.dataset.r)document.getElementById('ballRate').value=this.dataset.r" data-s="${a2}" data-r="${r2||''}"><span>${a2}${r2?'<br><small style="color:#ccc">'+r2+'円レート</small>':''}</span><span>${v.toLocaleString()} 玉・枚</span></div>`}).join('')||'<p style="color:#ccc">まだ貯玉の記録なし</p>'}
 
 let calDate=new Date();calDate.setDate(1);let calSel='';
@@ -213,7 +213,10 @@ $('machineChips').innerHTML=uniq('machine').slice(0,8).map(v=>`<button onclick="
 drawGroups(a);drawCalendar(a);
 let tagCount={};a.forEach(x=>tagsOf(x).forEach(t=>tagCount[t]=(tagCount[t]||0)+1));
 $('tagChips').innerHTML=Object.entries(tagCount).sort((x,y)=>y[1]-x[1]).slice(0,10).map(([t])=>`<button onclick="addTag(this.textContent)">${t}</button>`).join('');
-$('list').innerHTML=a.map((x,i)=>{let p=x.ret-x.invest;return `<div class="rec"><button class="del" onclick="del(${i})">削除</button><button class="del" style="margin-right:6px" onclick="editRec(${i})">修正</button><b>${x.date} ${x.type}・${x.cat}</b><br>${x.shop||''} ${x.machine||''} ${x.num?'#'+x.num:''}<br>投資 ¥${x.invest.toLocaleString()}（現金¥${(x.investCash??x.invest).toLocaleString()}＋貯玉${(x.investBalls||0).toLocaleString()}） → 回収 ¥${x.ret.toLocaleString()}（現金¥${(x.retCash??x.ret).toLocaleString()}＋貯玉${(x.retBalls||0).toLocaleString()}）${x.rate?' '+x.rate+'円レート':''} <b class="${p>=0?'plus':'minus'}">${p>=0?'+':''}¥${p.toLocaleString()}</b>${x.url?`<br><a href="${x.url}" target="_blank">URLを開く</a>`:''}${x.memo?`<br>${x.memo.replace(/\n/g,'<br>')}`:''}${x.img?`<img src="${x.img}">`:''}</div>`}).join('')||'<p>まだ記録なし</p>'}
+$('listTagChips').innerHTML=['全部',...Object.entries(tagCount).sort((x,y)=>y[1]-x[1]).map(([t])=>t),'(タグなし)'].map(t=>`<button class="${(t=='全部'&&!listTag)||t==listTag?'on':''}" onclick="listTag=this.textContent=='全部'?'':this.textContent;listShow=30;render()">${t}</button>`).join('');
+let la=a.map((x,i)=>({x,i})).filter(o=>!listTag||(listTag=='(タグなし)'?!tagsOf(o.x).length:tagsOf(o.x).includes(listTag)));
+$('listTagInfo').textContent=(listTag?listTag+'：':'')+la.length+'件'+(listTag?' / 合計 ¥'+la.reduce((s,o)=>s+o.x.ret-o.x.invest,0).toLocaleString():'');
+$('list').innerHTML=la.slice(0,listShow).map(({x,i})=>{let p=x.ret-x.invest;return `<div class="rec"><button class="del" onclick="del(${i})">削除</button><button class="del" style="margin-right:6px" onclick="editRec(${i})">修正</button><b>${x.date} ${x.type}・${x.cat}</b><br>${x.shop||''} ${x.machine||''} ${x.num?'#'+x.num:''}<br>投資 ¥${x.invest.toLocaleString()}（現金¥${(x.investCash??x.invest).toLocaleString()}＋貯玉${(x.investBalls||0).toLocaleString()}） → 回収 ¥${x.ret.toLocaleString()}（現金¥${(x.retCash??x.ret).toLocaleString()}＋貯玉${(x.retBalls||0).toLocaleString()}）${x.rate?' '+x.rate+'円レート':''} <b class="${p>=0?'plus':'minus'}">${p>=0?'+':''}¥${p.toLocaleString()}</b>${x.url?`<br><a href="${x.url}" target="_blank">URLを開く</a>`:''}${x.memo?`<br>${x.memo.replace(/\n/g,'<br>')}`:''}${x.img?`<img src="${x.img}">`:''}</div>`}).join('')+(la.length>listShow?`<button style="width:100%;margin-top:12px" onclick="listShow+=30;render()">もっと見る（あと${la.length-listShow}件）</button>`:'')||'<p>まだ記録なし</p>'}
 
 const KG={numbers3:['ナンバーズ3',0,9],numbers4:['ナンバーズ4',0,9],loto6:['ロト6',1,43],loto7:['ロト7',1,37],miniloto:['ミニロト',1,31],bingo5:['ビンゴ5',1,40]};
 let KDATA=null,kGame='loto6',kPeriod=0,kSort='num';
