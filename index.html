@@ -27,17 +27,30 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;text-align:cente
 .bingo div{background:#2f6b5c;border-radius:14px;height:56px;display:flex;align-items:center;justify-content:center;font-weight:bold;font-size:20px}
 .bingo .free{background:#c9962e;color:#111;font-size:15px}
 .calhead{display:flex;justify-content:space-between;align-items:center;margin:10px 0}.calhead button{padding:9px 16px}.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}.cal .dow{text-align:center;color:#bbb;font-size:12px;padding:4px 0}.cal .day{min-height:58px;border-radius:11px;background:#171510;padding:5px 2px;text-align:center;font-size:14px}.cal .day small{display:block;font-size:10px;margin-top:3px;word-break:break-all}.cal .win{background:#23483d}.cal .lose{background:#4a2b2b}.cal .zero{background:#332f24}.cal .sel{outline:2px solid #c9962e}.cal .blank{background:transparent}
+
+.type{display:flex;flex-wrap:wrap;gap:7px}.type button{flex:1 1 30%;padding:12px 4px;border-radius:14px}
+details{margin-top:12px}summary{cursor:pointer;color:#c9962e;font-weight:bold;padding:8px 0}
+body.compact{padding:10px 10px 78px}body.compact h1{font-size:21px;margin:0 0 8px}body.compact .small{font-size:11px}
+body.compact button{padding:8px 11px;font-size:14px}body.compact .cards{gap:8px;margin-bottom:8px}
+body.compact .card{padding:8px 11px;border-radius:14px}body.compact .card b{font-size:20px;display:inline;margin:0 6px}body.compact .card span{font-size:12px}
+body.compact .panel{padding:11px;border-radius:16px;margin-bottom:9px}body.compact .grid2,body.compact .dategrid{gap:8px}
+body.compact .type button{padding:9px 2px}body.compact .chips{gap:6px;margin:8px 0}body.compact .chips button{padding:7px 10px}
+body.compact label{margin:9px 0 4px;font-size:14px}body.compact input,body.compact textarea,body.compact select{padding:9px;font-size:15px;border-radius:11px}
+body.compact .quick{gap:5px;margin-top:5px}body.compact .quick button{padding:7px 2px}
+body.compact .profit{padding:11px;margin-top:10px;font-size:17px;border-radius:13px}body.compact .save{padding:13px;margin-top:11px;font-size:16px}
+body.compact .rec{padding:10px;margin-top:7px}body.compact .nav{padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:5px}body.compact .nav button{padding:9px 1px}
+body.compact .cal .day{min-height:44px}body.compact #detail{margin:6px 0;font-size:13px}
 </style></head><body>
-<div class="small">パチ・スロ収支帳（試作）</div><div class="head"><h1>収支記録</h1><button class="green" onclick="showPage('input')">＋ 入力する</button></div>
+<div class="small">パチ・スロ収支帳（試作）</div><div class="head"><h1>収支記録</h1><span><button id="compactBtn" onclick="toggleCompact()">コンパクト</button> <button class="green" onclick="showPage('input')">＋ 入力</button></span></div>
 
 <div class="page on" id="page-input">
 <div class="cards"><div class="card main">▣ 合計収支<b id="total">¥0</b><span id="count">0件の記録</span></div>
 <div class="card">▦ 今月<b id="month">¥0</b><span id="mcount">0件</span></div></div>
 <div class="panel" id="form">
-<div class="grid2 type" id="types"></div><div class="chips" id="cats"></div>
+<div class="type" id="types"></div><div class="chips" id="cats"></div>
 <div class="dategrid"><div><label>▦ 日付</label><input type="date" id="date"></div><div><label># 台番号</label><input id="num" inputmode="numeric" placeholder="123"></div></div>
-<label>⌂ お店 / 場所</label><input id="shop" list="shops" placeholder="例：〇〇ホール 駅前店"><datalist id="shops"></datalist><div class="chips" id="shopChips" style="margin:8px 0 0"></div>
-<label id="machineLabel">台の名前（機種名）</label><input id="machine" list="machines" placeholder="例：海物語"><datalist id="machines"></datalist><div class="chips" id="machineChips" style="margin:8px 0 0"></div>
+<div class="grid2"><div><label>⌂ お店 / 場所</label><input id="shop" list="shops" placeholder="例：〇〇ホール"><datalist id="shops"></datalist><div class="chips" id="shopChips" style="margin:8px 0 0"></div></div>
+<div><label id="machineLabel">台の名前（機種名）</label><input id="machine" list="machines" placeholder="例：海物語"><datalist id="machines"></datalist><div class="chips" id="machineChips" style="margin:8px 0 0"></div></div></div>
 
 <label>レート（貯玉 1玉・1枚 = 何円）</label><div class="chips" id="rateChips" style="margin:8px 0"></div>
 <input id="rate" type="number" step="0.1" value="4" oninput="drawRates();calc()">
@@ -50,11 +63,11 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;text-align:cente
 </div>
 <div class="profit"><span>↗ 収支</span><span id="profit">¥0</span></div>
 <p id="detail" style="color:#ccc"></p>
-<label>検索したものを貼り付け</label>
+<label style="font-weight:normal">メモ（検索した文字・タグ）</label><textarea id="memo" rows="2" placeholder="#朝一 #イベント日 のようにタグも書けるよ"></textarea><div class="chips" id="tagChips" style="margin:8px 0"></div>
+<details id="otherDetails"><summary>その他（URL・画像）</summary>
 <label style="font-weight:normal">URL（P-WORLD・DMMぱちタウンなど）</label><input id="url" placeholder="https://...">
-<label style="font-weight:normal">検索した文字</label><textarea id="memo" rows="4" placeholder="#朝一 #イベント日 のようにタグも書けるよ"></textarea><div class="chips" id="tagChips" style="margin:8px 0"></div>
-<button style="width:100%;margin-top:10px;background:#c9962e;color:#fff" onclick="firstLine()">貼った文字の1行目を台名に入れる</button>
-<label>画像</label><input type="file" id="img" accept="image/*">
+<button style="width:100%;margin-top:10px;background:#c9962e;color:#fff" onclick="firstLine()">メモの1行目を台名に入れる</button>
+<label>画像</label><input type="file" id="img" accept="image/*"></details>
 <button class="save" id="saveBtn" onclick="save()">この内容で記録する</button><button id="cancelEdit" style="width:100%;margin-top:10px;display:none" onclick="cancelEdit()">修正をやめる</button>
 </div></div>
 
@@ -115,7 +128,7 @@ table{width:100%;border-collapse:collapse}td,th{padding:7px 4px;text-align:cente
 let type='パチンコ',cat='ミドル',imgData='',period='今月',groupBy='type';
 const catMap={'パチンコ':['甘デジ','ライトミドル','ミドル','MAX','その他'],'スロット':['Aタイプ','AT','ART','スマスロ','その他'],'競輪':['競輪場','ネット','その他'],'競馬':['中央','地方','ネット','その他'],'宝くじ':['ナンバーズ3','ナンバーズ4','ロト6','ロト7','ミニロト','ビンゴ5']};
 const $=id=>document.getElementById(id),num=id=>+$(id).value||0;
-function todayStr(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}$('date').value=todayStr();let editIndex=-1;
+function todayStr(){let d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}$('date').value=todayStr();let editIndex=-1;function applyCompact(){let on=localStorage.getItem('gamble2_compact')=='1';document.body.classList.toggle('compact',on);$('compactBtn').textContent=on?'通常表示':'コンパクト'}function toggleCompact(){localStorage.setItem('gamble2_compact',document.body.classList.contains('compact')?'0':'1');applyCompact()}applyCompact();
 function showPage(p){['input','summary','balls','kuji','list'].forEach(x=>{$('page-'+x).className='page'+(x==p?' on':'');$('nav-'+x).className=x==p?'on':''});window.scrollTo(0,0)}
 function setType(t){type=t;$('types').innerHTML=Object.keys(catMap).map(x=>`<button class="${x==t?'on':''}" onclick="setType('${x}')">${x}</button>`).join('');cat=catMap[t][t=='パチンコ'?2:0];$('machineLabel').textContent=(t=='パチンコ'||t=='スロット')?'台の名前（機種名）':'名前（レース名など）';drawCats()}
 function drawCats(){$('cats').innerHTML=catMap[type].map(c=>`<button class="${c==cat?'on':''}" onclick="cat='${c}';drawCats()">${c}</button>`).join('')}
@@ -130,7 +143,7 @@ function load(){return JSON.parse(localStorage.getItem('gamble2')||'[]')}
 function loadBalls(){return JSON.parse(localStorage.getItem('gamble2_balls')||'{}')}
 function ballKey(shop,rate){return shop+'|'+rate}
 function cancelEdit(){editIndex=-1;$('saveBtn').textContent='この内容で記録する';$('cancelEdit').style.display='none';imgData='';$('img').value='';['invest','return','investB','returnB'].forEach(id=>$(id).value=0);$('url').value='';$('memo').value='';$('date').value=todayStr();calc()}
-function editRec(i){let x=load()[i];if(!x)return;editIndex=i;setType(x.type);cat=x.cat;drawCats();$('date').value=x.date;$('num').value=x.num||'';$('shop').value=x.shop||'';$('machine').value=x.machine||'';if(x.rate)$('rate').value=x.rate;drawRates();$('invest').value=x.investCash??x.invest;$('return').value=x.retCash??x.ret;$('investB').value=x.investBalls||0;$('returnB').value=x.retBalls||0;$('url').value=x.url||'';$('memo').value=x.memo||'';imgData=x.img||'';$('saveBtn').textContent='修正を保存する';$('cancelEdit').style.display='block';calc();showPage('input')}
+function editRec(i){let x=load()[i];if(!x)return;editIndex=i;setType(x.type);cat=x.cat;drawCats();$('date').value=x.date;$('num').value=x.num||'';$('shop').value=x.shop||'';$('machine').value=x.machine||'';if(x.rate)$('rate').value=x.rate;drawRates();$('invest').value=x.investCash??x.invest;$('return').value=x.retCash??x.ret;$('investB').value=x.investBalls||0;$('returnB').value=x.retBalls||0;$('url').value=x.url||'';$('memo').value=x.memo||'';imgData=x.img||'';$('otherDetails').open=!!(x.url||x.img);$('saveBtn').textContent='修正を保存する';$('cancelEdit').style.display='block';calc();showPage('input')}
 function save(){let t=totals();
 if((t.invB||t.retB)&&!$('shop').value.trim()){alert('貯玉を使うときはお店を入れてね');return}
 if(!$('date').value)$('date').value=todayStr();
