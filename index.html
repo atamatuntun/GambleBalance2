@@ -225,7 +225,7 @@ function sel(){let a=draws();return kPeriod?a.slice(-kPeriod):a}
 function balls(d){return d.nums.map(n=>`<span class="ball">${kGame.startsWith('numbers')?n:String(n).padStart(2,'0')}</span>`).join('')+(d.bonus.length?'<span class="mut">＋</span>'+d.bonus.map(n=>`<span class="ball b">${String(n).padStart(2,'0')}</span>`).join(''):'')}
 function carryBadge(d){if(kGame!='loto6'&&kGame!='loto7')return '';let v=d.carryover??d.carryOver??d.carry;let amt=(typeof v=='number'&&v>0)?' ¥'+v.toLocaleString():'';if(v)return ` <span style="background:#D97706;color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:bold">キャリーオーバー${amt}</span>`;let tiers=KDATA&&KDATA.prizes&&KDATA.prizes[kGame]&&KDATA.prizes[kGame][d.no];if(tiers&&!tiers['1等'])return ' <span style="background:#D97706;color:#fff;border-radius:999px;padding:2px 9px;font-size:12px;font-weight:bold">キャリーオーバー発生中</span>';return ''}
 function kRender(){
- $('kgames').innerHTML=Object.entries(KG).map(([k,v])=>`<button class="${k==kGame?'on':''}" onclick="kGame='${k}';kRender()">${v[0]}</button>`).join('');
+ $('kgames').innerHTML=Object.entries(KG).map(([k,v])=>`<button class="${k==kGame?'on':''}" onclick="kGame='${k}';if(KDATA)$('tNo').value=KDATA.games[kGame].at(-1).no+1;kRender()">${v[0]}</button>`).join('');
  $('kperiods').innerHTML=[[0,'全期間'],[10,'直近10回'],[30,'直近30回'],[50,'直近50回'],[100,'直近100回'],[300,'直近300回']].map(([v,t])=>`<button class="${v==kPeriod?'on':''}" onclick="kPeriod=${v};kRender()">${t}</button>`).join('');
  $('ksortNum').className=kSort=='num'?'on':'';$('ksortCnt').className=kSort=='cnt'?'on':'';
  if(!KDATA)return;
