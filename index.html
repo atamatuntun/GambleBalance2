@@ -398,8 +398,9 @@ function tReflect(id){let a=loadTickets(),t=a.find(x=>x.id==id);if(!t)return;
 let prize=num('prize-'+id);
 if(!confirm('買った金額 ¥'+t.buy.toLocaleString()+' / 当たった金額 ¥'+prize.toLocaleString()+' で収支に反映するよ？'))return;
 let rec=load().filter(x=>x.id!=t.recId);t.recId=Date.now();t.prize=prize;
-rec.unshift({id:t.recId,date:new Date().toISOString().slice(0,10),type:'宝くじ',cat:KG[t.game][0],num:t.no,shop:'',machine:t.nums.join(' '),rate:null,investCash:t.buy,retCash:prize,investBalls:0,retBalls:0,invest:t.buy,ret:prize,url:'',memo:'第'+t.no+'回',img:''});
-localStorage.setItem('gamble2',JSON.stringify(rec));t.done=true;saveTickets(a);render();tRender();alert('収支に反映したよ！')}
+let draw=KDATA&&KDATA.games[t.game]?KDATA.games[t.game].find(x=>x.no==t.no):null;
+rec.unshift({id:t.recId,date:draw?draw.date:new Date().toISOString().slice(0,10),type:'宝くじ',cat:KG[t.game][0],num:t.no,shop:'',machine:t.nums.join(' '),rate:null,investCash:t.buy,retCash:prize,investBalls:0,retBalls:0,invest:t.buy,ret:prize,url:'',memo:'第'+t.no+'回',img:''});
+localStorage.setItem('gamble2',JSON.stringify(rec));saveTickets(a.filter(x=>x.id!=id));render();tRender();alert('収支に反映したよ！登録は消えたけど、収支の一覧に残ってるよ')}
 
 function prizeKey(t,d){
  if(t.game.startsWith('numbers')){
