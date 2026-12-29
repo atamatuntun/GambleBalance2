@@ -120,6 +120,7 @@ summary{color:var(--accent)}
 <div><label>買った金額（円）</label><input id="tBuy" type="number" value="200"></div></div>
 <label>申込タイプ（ナンバーズだけ）</label><select id="tType"><option>ストレート</option><option>ボックス</option><option>セット</option><option>ミニ</option></select>
 <label>数字</label><input id="tNums" placeholder="例：3 8 15 22 30 41">
+<label style="display:flex;align-items:center;gap:8px;margin-top:10px"><input id="tRepeat" type="checkbox" style="width:auto">継続購入（収支に反映したあと、次回分として残る）</label>
 <button class="save" onclick="tAdd()">購入したくじを登録する</button>
 <div id="tickets" style="margin-top:12px"></div></div>
 <div class="panel"><b>くじを収支に記録</b>
@@ -362,7 +363,7 @@ function tAdd(){if(!KDATA)return;let no=num('tNo'),buy=num('tBuy');
 let t=$('tNums').value.trim();let nums=(kGame.startsWith('numbers')&&/^\d+$/.test(t))?t.split('').map(Number):t.split(/[^0-9]+/).filter(Boolean).map(Number);
 let need=KDATA.games[kGame][0].nums.length;
 if(!no||nums.length!=need){alert('回号と、数字'+need+'個を入れてね');return}
-let a=loadTickets();a.unshift({id:Date.now(),game:kGame,no,nums,buy,type:$('tType').value,done:false});
+let a=loadTickets();a.unshift({id:Date.now(),game:kGame,no,nums,buy,type:$('tType').value,done:false,repeat:$('tRepeat').checked});
 saveTickets(a);$('tNums').value='';tRender();alert('登録したよ！抽選後に自動で照合するね')}
 function gradeOf(game,my,d){
  if(game.startsWith('numbers')){
@@ -389,18 +390,19 @@ el.innerHTML=a.map(t=>{
  let d=KDATA?KDATA.games[t.game].find(x=>x.no==t.no):null;
  let status=t.done?'<span class="mut">収支に反映済み</span>':d?`<b>${gradeOf(t.game,t.nums,d)}</b><br><span class="mut">結果 ${d.nums.map(n=>t.game.startsWith('numbers')?n:String(n).padStart(2,'0')).join(' ')}${d.bonus.length?' ＋ '+d.bonus.join(' '):''}</span>`:'<span class="mut">抽選待ち（データ更新後に自動照合）</span>';
  return `<div class="rec"><button class="del" onclick="tDel(${t.id})">削除</button>
- <b>${KG[t.game][0]} 第${t.no}回</b>${t.type&&t.game.startsWith('numbers')?' '+t.type:''} ${t.nums.map(n=>t.game.startsWith('numbers')?n:String(n).padStart(2,'0')).join(' ')}<br>
- 買った金額 ¥${t.buy.toLocaleString()}<br>${status}
+ <b>${KG[t.game][0]} 第${t.no}回</b>${t.repeat?' <span class="mut">🔁 継続</span>':''}${t.type&&t.game.startsWith('numbers')?' '+t.type:''} ${t.nums.map(n=>t.game.startsWith('numbers')?n:String(n).padStart(2,'0')).join(' ')}<br>
+ 買った金額 ¥${t.buy.toLocaleString()} <button class="del" style="float:none" onclick="tToggleRepeat(${t.id})">${t.repeat?'今回限りにする':'継続にする'}</button><br>${status}
  ${d?`<div class="grid2" style="margin-top:8px"><input id="prize-${t.id}" type="number" placeholder="当たった金額（円）" value="${t.prize!=null?t.prize:(autoPrize(t,d)??'')}" placeholder="当たった金額（円）">
  <button class="green" onclick="tReflect(${t.id})">${t.done?'金額を直して反映し直す':'収支に反映する'}</button></div>`:''}</div>`}).join('')||'<p class="mut">まだ登録なし</p>'}
 function tDel(id){saveTickets(loadTickets().filter(t=>t.id!=id));tRender()}
+function tToggleRepeat(id){let a=loadTickets(),t=a.find(x=>x.id==id);if(!t)return;t.repeat=!t.repeat;saveTickets(a);tRender()}
 function tReflect(id){let a=loadTickets(),t=a.find(x=>x.id==id);if(!t)return;
 let prize=num('prize-'+id);
-if(!confirm('買った金額 ¥'+t.buy.toLocaleString()+' / 当たった金額 ¥'+prize.toLocaleString()+' で収支に反映するよ？'))return;
+if(!confirm('買った金額 ¥'+t.buy.toLocaleString()+' / 当たった金額 ¥'+prize.toLocaleString()+' で収支に反映するよ？'+(t.repeat?'\n継続購入なので、反映後は第'+(t.no+1)+'回分として残るよ。':'')))return;
 let rec=load().filter(x=>x.id!=t.recId);t.recId=Date.now();t.prize=prize;
 let draw=KDATA&&KDATA.games[t.game]?KDATA.games[t.game].find(x=>x.no==t.no):null;
 rec.unshift({id:t.recId,date:draw?draw.date:new Date().toISOString().slice(0,10),type:'宝くじ',cat:KG[t.game][0],num:t.no,shop:'',machine:t.nums.join(' '),rate:null,investCash:t.buy,retCash:prize,investBalls:0,retBalls:0,invest:t.buy,ret:prize,url:'',memo:'第'+t.no+'回',img:''});
-localStorage.setItem('gamble2',JSON.stringify(rec));saveTickets(a.filter(x=>x.id!=id));render();tRender();alert('収支に反映したよ！登録は消えたけど、収支の一覧に残ってるよ')}
+localStorage.setItem('gamble2',JSON.stringify(rec));let msg;if(t.repeat){t.no++;t.prize=null;t.done=false;t.recId=null;saveTickets(a);msg='収支に反映したよ！継続購入なので、第'+t.no+'回分として残したよ'}else{saveTickets(a.filter(x=>x.id!=id));msg='収支に反映したよ！登録は消えたけど、収支の一覧に残ってるよ'}render();tRender();alert(msg)}
 
 function prizeKey(t,d){
  if(t.game.startsWith('numbers')){
