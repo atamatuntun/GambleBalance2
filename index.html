@@ -134,7 +134,7 @@ summary{color:var(--accent)}
 <div id="kfreq"></div></div>
 <div class="panel" id="kextra"></div>
 <div class="panel"><b>直近の結果</b><div id="krecent"></div></div>
-<button style="width:100%" onclick="kLoad(true)">データを読み直す</button></div>
+<button id="kReloadBtn" style="width:100%;background:#c47a2b;color:#fff;padding:16px;font-size:17px" onclick="kLoad(true)">データを読み直す</button><p class="mut" id="kReloadMsg" style="text-align:center;margin:8px 0"></p></div>
 <div class="page" id="page-list"><h2>記録一覧</h2><div class="chips" id="listTagChips" style="margin:8px 0"></div><p id="listTagInfo" class="mut" style="margin:4px 0"></p><div id="list"></div></div>
 <div class="nav"><button id="nav-input" class="on" onclick="showPage('input')">✏️ 入力</button><button id="nav-summary" onclick="showPage('summary')">📊 集計</button><button id="nav-balls" onclick="showPage('balls')">🟢 貯玉</button><button id="nav-kuji" onclick="showPage('kuji')">🎱 くじ</button><button id="nav-list" onclick="showPage('list')">📋 一覧</button></div>
 
@@ -275,6 +275,8 @@ function kdb(){return new Promise((res,rej)=>{let q=indexedDB.open('kujiCacheDB'
 async function kCacheGet(){try{let db=await kdb();return await new Promise((res,rej)=>{let q=db.transaction('kv').objectStore('kv').get('data');q.onsuccess=()=>res(q.result||null);q.onerror=()=>rej(q.error)})}catch(e){return null}}
 async function kCacheSet(v){try{let db=await kdb();await new Promise((res,rej)=>{let q=db.transaction('kv','readwrite').objectStore('kv').put(v,'data');q.onsuccess=()=>res();q.onerror=()=>rej(q.error)})}catch(e){}}
 async function kLoad(force){
+ let btn=$('kReloadBtn'),msg=$('kReloadMsg');
+ if(force&&btn){btn.disabled=true;btn.textContent='読み直し中…';btn.style.opacity='.55';if(msg)msg.textContent='最新データを取りに行ってるよ…'}
  let cached=await kCacheGet();
  if(!cached){ // 旧方式(localStorage)のキャッシュがあれば引っ越し
    let c=localStorage.getItem('kujiCache');
@@ -282,17 +284,20 @@ async function kLoad(force){
  }
  if(cached&&cached.data){KDATA=cached.data;kRender()} // まず貯めた分をすぐ表示
  let age=cached?Date.now()-(cached.savedAt||0):Infinity;
- if(!force&&cached&&age<6*60*60*1000)return; // 6時間以内なら取り直さない（通信ゼロ）
+ if(!force&&cached&&age<6*60*60*1000){if(btn){btn.disabled=false;btn.textContent='データを読み直す';btn.style.opacity='1'}return;} // 6時間以内なら取り直さない（通信ゼロ）
  try{
-   let r=await fetch('https://raw.githubusercontent.com/atamatuntun/KujiStats/main/data.json?t='+Date.now());
+   let r=await fetch('https://raw.githubusercontent.com/atamatuntun/KujiStats/main/data.json?t='+Date.now(),{cache:'no-store'});
    if(!r.ok)throw new Error(r.status);
    KDATA=await r.json();
    await kCacheSet({savedAt:Date.now(),data:KDATA});
    localStorage.removeItem('kujiCache'); // 旧倉庫を空けて収支データの容量を確保
    kRender();
+   if(force&&msg){let a=draws(),l=a[a.length-1];msg.textContent='✅ 読み直し完了：最新は第'+l.no+'回（'+l.date+'）だよ'}
  }catch(e){
+   if(force&&msg)msg.textContent='⚠️ 読み直せなかった…ネットを確認してもう一度押してね';
    if(!KDATA){$('kstatus').textContent='データが取れなかった…ネットを確認して「データを読み直す」を押してね';kRender()}
-   // キャッシュ表示中ならそのまま（オフラインでも見れる）
+ }finally{
+   if(btn){btn.disabled=false;btn.textContent='データを読み直す';btn.style.opacity='1'}
  }
 }
 kRender();kLoad();
